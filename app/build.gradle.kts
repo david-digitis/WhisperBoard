@@ -136,8 +136,8 @@ android {
 }
 
 dependencies {
-    // sherpa-onnx 1.12.40 — moteur Parakeet TDT v3 multilingue
-    implementation(files("libs/sherpa-onnx-1.12.40.aar"))
+    // sherpa-onnx 2.0.4 — moteur Parakeet Ultra (Parakeet TDT v3 post-entraîné), multilingue
+    implementation(files("libs/sherpa-onnx-2.0.4.aar"))
 
     // deepgram streaming (WebSocket)
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

@@ -10,7 +10,7 @@ import java.net.URL
 
 private const val TAG = "SherpaModelManager"
 private const val HF_BASE =
-    "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main"
+    "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/main"
 private const val MAX_REDIRECTS = 5
 
 private data class ParakeetFile(val name: String, val expectedSize: Long) {
@@ -27,8 +27,8 @@ private val PARAKEET_FILES = listOf(
 private val TOTAL_BYTES = PARAKEET_FILES.sumOf { it.expectedSize }
 
 /**
- * Telecharge et gere le modele Parakeet TDT v3 multilingue depuis HuggingFace
- * vers externalFilesDir/sherpa-parakeet-v3/.
+ * Telecharge et gere le modele Parakeet Ultra (int8, paquet sherpa-onnx) depuis HuggingFace
+ * vers externalFilesDir/sherpa-parakeet-ultra/.
  *
  * Multi-file atomique : chaque fichier est ecrit en .tmp puis renomme. Un fichier
  * present dans le dossier final est considere complet (rename apres succes uniquement).
@@ -46,6 +46,15 @@ class SherpaModelManager(private val context: Context) {
     fun totalDownloadSizeBytes(): Long = TOTAL_BYTES
 
     fun deleteModel(): Boolean = getModelDir().deleteRecursively()
+
+    /** Removes the model folders of earlier releases (e.g. Parakeet v3). Call off the main thread. */
+    fun deleteObsoleteModels() {
+        val root = context.getExternalFilesDir(null) ?: return
+        for (name in SherpaClient.LEGACY_MODEL_DIR_NAMES) {
+            val dir = File(root, name)
+            if (dir.exists() && dir.deleteRecursively()) Log.i(TAG, "Removed obsolete model folder $name")
+        }
+    }
 
     suspend fun downloadModel(onProgress: (Float) -> Unit): Boolean =
         withContext(Dispatchers.IO) {

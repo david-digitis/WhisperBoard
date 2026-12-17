@@ -17,7 +17,8 @@ private const val SAMPLE_RATE = 16000
 private const val NUM_THREADS = 2
 
 /**
- * Wrapper sherpa-onnx pour le moteur Parakeet TDT v3 multilingue.
+ * Wrapper sherpa-onnx pour le moteur Parakeet Ultra (Parakeet TDT 0.6B v3 post-entraîné par
+ * Moondream, CC-BY-4.0, 25 langues). Même architecture et même format que v3.
  *
  * Le modele Parakeet est compose de 4 fichiers (encoder/decoder/joiner/tokens)
  * places dans [modelDir]. Format audio attendu : FloatArray PCM mono [-1.0, 1.0]
@@ -84,7 +85,10 @@ class SherpaClient(modelDir: File) {
     }
 
     companion object {
-        const val MODEL_DIR_NAME = "sherpa-parakeet-v3"
+        const val MODEL_DIR_NAME = "sherpa-parakeet-ultra"
+
+        /** Model folders of earlier releases, deleted at startup to give the 640 MB back. */
+        val LEGACY_MODEL_DIR_NAMES = listOf("sherpa-parakeet-v3")
         private const val VAD_ASSET = "silero_vad.onnx"
 
         /** Silero VAD bundled in assets (MIT). Null when it cannot load: live text then degrades gracefully. */

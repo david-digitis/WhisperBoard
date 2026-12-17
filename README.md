@@ -2,7 +2,7 @@
 
 Android keyboard with **voice dictation**, on-device or cloud-powered. A fork of
 [HeliBoard](https://github.com/Helium314/HeliBoard) (the full keyboard) with
-[NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8)
+[Parakeet Ultra](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8) (NVIDIA Parakeet TDT 0.6B v3, post-trained by Moondream)
 running through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) for private local speech
 recognition, and [Deepgram Nova-3](https://deepgram.com) as an optional cloud engine.
 
@@ -21,7 +21,7 @@ recognition, and [Deepgram Nova-3](https://deepgram.com) as an optional cloud en
 
 ## Features
 
-- **Local engine (default):** Parakeet TDT v3, 100% on-device, works offline, nothing leaves the
+- **Local engine (default):** Parakeet Ultra, 100% on-device, works offline, nothing leaves the
   phone. Automatic punctuation and capitalization, 25 European languages detected automatically.
   About 640 MB, downloaded once from the settings.
 - **Live text:** with the local engine, provisional text appears while you speak and is replaced
@@ -102,7 +102,7 @@ app/src/main/java/helium314/keyboard/
 │   ├── WhisperManager.kt          # orchestrates recording, engine choice, results
 │   ├── MicPressTracker.kt         # tap / hold / toggle semantics of the mic button
 │   ├── AudioRecorder.kt           # 16 kHz mono PCM capture
-│   ├── SherpaClient.kt            # Parakeet TDT v3 via sherpa-onnx, Silero VAD loader
+│   ├── SherpaClient.kt            # Parakeet Ultra via sherpa-onnx, Silero VAD loader
 │   ├── StreamingTranscriber.kt    # VAD segmentation + live partial results
 │   ├── SherpaModelManager.kt      # model download (Hugging Face), atomic multi-file
 │   ├── DeepgramClient.kt          # Deepgram Nova-3 WebSocket streaming client
@@ -112,7 +112,7 @@ app/src/main/java/helium314/keyboard/
 │   └── ActionBarController.kt     # mic + AI action buttons above the keyboard
 ├── latin/update/                  # in-app updater (check, download, verify, install)
 └── settings/screens/              # WhisperScreen, DictationBehaviorSettings, UpdateCard
-app/libs/sherpa-onnx-1.12.40.aar   # prebuilt sherpa-onnx (k2-fsa)
+app/libs/sherpa-onnx-2.0.4.aar     # prebuilt sherpa-onnx (k2-fsa)
 app/src/main/assets/silero_vad.onnx# Silero voice activity detection model
 ```
 
@@ -120,7 +120,8 @@ app/src/main/assets/silero_vad.onnx# Silero voice activity detection model
 
 - [HeliBoard](https://github.com/Helium314/HeliBoard), the keyboard (GPL-3.0)
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), on-device inference runtime (Apache-2.0)
-- [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA (CC-BY-4.0),
+- [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by Moondream, post-trained from
+  [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA (both CC-BY-4.0),
   int8 export by [csukuangfj](https://huggingface.co/csukuangfj)
 - [Silero VAD](https://github.com/snakers4/silero-vad), voice activity detection (MIT)
 - [Deepgram](https://deepgram.com), cloud speech-to-text API

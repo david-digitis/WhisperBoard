@@ -8,8 +8,8 @@ et dans la barre d'actions → texte inséré dans le champ courant.
 
 Deux moteurs :
 
-- **Local (défaut)** : NVIDIA **Parakeet TDT 0.6B v3** via sherpa-onnx (AAR précompilé
-  dans `app/libs/`), ~640 Mo téléchargés in-app depuis Hugging Face, 25 langues
+- **Local (défaut)** : **Parakeet Ultra** (NVIDIA Parakeet TDT 0.6B v3 post-entraîné par Moondream,
+  CC-BY-4.0, depuis la 3.10 ; sherpa-onnx ≥ 2.0.2 requis, AAR 2.0.4 précompilé dans `app/libs/`), ~640 Mo téléchargés in-app depuis Hugging Face, 25 langues
   détectées, ponctuation auto. Hors-ligne, rien ne sort du téléphone.
 - **Cloud (optionnel)** : Deepgram Nova-3 en streaming WebSocket, clé API saisie dans
   les réglages, stockée côté appareil.

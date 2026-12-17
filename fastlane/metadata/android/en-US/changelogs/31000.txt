@@ -1,0 +1,3 @@
+* local engine upgraded to Parakeet Ultra (Parakeet TDT v3 post-trained by Moondream): fewer errors in all 25 languages, in background noise and on long dictations; same size, downloaded once (~670 MB)
+* sherpa-onnx runtime 2.0.4
+* the previous model folder is removed automatically

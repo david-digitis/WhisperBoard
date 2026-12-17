@@ -29,7 +29,6 @@ enum class TranscriptionMode {
 }
 
 class WhisperManager(private val context: Context) {
-    init { FileLogger.init(context) }
     private var sessionCount = 0
     private var sherpaClient: SherpaClient? = null
     private var vad: Vad? = null
@@ -37,6 +36,7 @@ class WhisperManager(private val context: Context) {
     private val sherpaModelManager = SherpaModelManager(context)
     private val recorder = AudioRecorder()
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    init { FileLogger.init(context); scope.launch(Dispatchers.IO) { sherpaModelManager.deleteObsoleteModels() } }
     private var transcriptionJob: Job? = null
     private var isTranscribing = false
     private var deepgramClient: DeepgramClient? = null

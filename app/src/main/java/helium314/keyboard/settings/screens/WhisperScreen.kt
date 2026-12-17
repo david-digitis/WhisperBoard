@@ -265,11 +265,11 @@ private fun ParakeetModelCard() {
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Parakeet TDT v3",
+                        text = "Parakeet Ultra",
                         style = MaterialTheme.typography.titleMedium
                     )
                     Text(
-                        text = "Multilingual (FR, EN, ES, DE, IT and 20 more)",
+                        text = "Multilingual (FR, EN, ES, DE, IT and 20 more), Parakeet TDT v3 post-trained by Moondream",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
