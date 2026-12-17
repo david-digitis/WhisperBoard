@@ -1,0 +1,5 @@
+* say "envoie" / "send" last to press Send or Enter; "annule" / "cancel" drops what you just said, or alone takes the previous dictation back
+* dictating over a selection replaces it; a space is added after an existing word
+* no more stray capital letter after a pause mid-sentence
+* "Keep the model loaded" option: instant dictation after using another keyboard (notification, ~700 MB of RAM)
+* when the model is missing (first run, or after the 3.10 model change) the keyboard says so and the settings show a download card; the welcome wizard has a model step

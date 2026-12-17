@@ -51,6 +51,8 @@ import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.latin.utils.UncachedInputMethodManagerUtils
 import helium314.keyboard.latin.utils.previewDark
+import helium314.keyboard.latin.whisper.ModelDownloadManager
+import helium314.keyboard.latin.whisper.SherpaModelManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -64,7 +66,8 @@ fun WelcomeWizard(
     fun determineStep(): Int = when {
         !UncachedInputMethodManagerUtils.isThisImeEnabled(ctx, imm) -> 0
         !UncachedInputMethodManagerUtils.isThisImeCurrent(ctx, imm) -> 2
-        else -> 3
+        !SherpaModelManager(ctx).isInstalled() -> 3
+        else -> 4
     }
     var step by rememberSaveable { mutableIntStateOf(determineStep()) }
     val scope = rememberCoroutineScope()
@@ -74,9 +77,12 @@ fun WelcomeWizard(
                 while (step == 2 && !UncachedInputMethodManagerUtils.isThisImeCurrent(ctx, imm)) {
                     delay(50)
                 }
-                step = 3
+                step = determineStep()
             }
     }
+    val modelState = ModelDownloadManager.state
+    LaunchedEffect(Unit) { ModelDownloadManager.refresh(ctx) }
+    LaunchedEffect(modelState) { if (step == 3 && modelState is ModelDownloadManager.State.Installed) step = 4 }
     val useWideLayout = isWideScreen()
     val stepBackgroundColor = Color(ContextCompat.getColor(ctx, R.color.setup_step_background))
     val textColor = Color(ContextCompat.getColor(ctx, R.color.setup_text_action))
@@ -108,6 +114,7 @@ fun WelcomeWizard(
             Text("1", color = if (step == 1) titleColor else textColorDim)
             Text("2", color = if (step == 2) titleColor else textColorDim)
             Text("3", color = if (step == 3) titleColor else textColorDim)
+            Text("4", color = if (step == 4) titleColor else textColorDim)
         }
         Column(Modifier
             .background(color = stepBackgroundColor)
@@ -172,7 +179,30 @@ fun WelcomeWizard(
                         )
                         Text(stringResource(R.string.setup_step3_action), Modifier.weight(1f))
                     }
-                } else { // step 3
+                } else if (step == 3) {
+                    val sizeMB = ModelDownloadManager.sizeMB(ctx).toInt()
+                    val downloading = modelState as? ModelDownloadManager.State.Downloading
+                    Step(
+                        step,
+                        stringResource(R.string.setup_step_model_title),
+                        stringResource(R.string.setup_step_model_instruction, sizeMB),
+                        if (downloading != null) "${(downloading.progress * 100).toInt()} %"
+                        else stringResource(R.string.dictation_model_download_size, sizeMB),
+                        painterResource(R.drawable.ic_mic_action_bar)
+                    ) { ModelDownloadManager.download(ctx) }
+                    if (modelState is ModelDownloadManager.State.Failed)
+                        Text(stringResource(R.string.whisper_download_failed), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        Modifier.clickable { step = 4 }
+                            .background(color = stepBackgroundColor)
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(painterResource(R.drawable.sym_keyboard_language_switch), null, Modifier.padding(end = 6.dp).size(32.dp), tint = textColor)
+                        Text(stringResource(R.string.dictation_model_later), Modifier.weight(1f))
+                    }
+                } else { // step 4: done
                     Step(
                         step,
                         stringResource(R.string.setup_step3_title),

@@ -18,7 +18,10 @@ Deux moteurs :
 Depuis 3.9 (en cours) : texte en direct pendant la parole (VAD Silero embarqué dans
 `assets/silero_vad.onnx` + décodage par segments), bouton micro « tap ou maintien »,
 nettoyage du texte (ponctuation dictée FR/EN/NL/DE, hésitations, remplacements perso),
-mises à jour intégrées depuis les releases GitHub.
+mises à jour intégrées depuis les releases GitHub. 3.11 : ordres vocaux « annule » / « envoie »
+(`VoiceCommands.actions`, détachés en fin de dictée par `TranscriptPostProcessor.processWithAction`),
+modèle gardé en mémoire (`ParakeetHolder` + `ModelKeepAliveService`, opt-in), carte « modèle à
+télécharger » (`ModelCard`, `ModelDownloadManager`) et étape modèle dans l'assistant de bienvenue.
 
 ## Stack
 

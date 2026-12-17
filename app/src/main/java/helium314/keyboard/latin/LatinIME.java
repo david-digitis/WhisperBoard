@@ -49,6 +49,9 @@ import helium314.keyboard.latin.common.InsetsOutlineProvider;
 import helium314.keyboard.latin.whisper.ActionBarController;
 import helium314.keyboard.latin.whisper.VoiceShortcut;
 import helium314.keyboard.latin.whisper.WhisperManager;
+import helium314.keyboard.latin.whisper.ModelKeepAliveService;
+import helium314.keyboard.latin.whisper.DictationAction;
+import android.text.TextUtils;
 import helium314.keyboard.dictionarypack.DictionaryPackConstants;
 import helium314.keyboard.event.Event;
 import helium314.keyboard.event.InputTransaction;
@@ -186,6 +189,10 @@ public class LatinIME extends InputMethodService implements
     private WhisperManager mWhisperManager;
     /** Another keyboard switched to our voice subtype: dictate, then return (whisper/VoiceShortcut.kt). */
     private boolean mVoiceShortcutActive;
+    /** Last text typed by dictation, so that "annule" can take it back. */
+    private String mLastDictation = "";
+    /** " " when the dictation lands right after a word, so it does not stick to it. */
+    private String mDictationPrefix = "";
     private ActionBarController mActionBarController;
 
     public static final class UIHandler extends LeakGuardHandlerWrapper<LatinIME> {
@@ -556,12 +563,14 @@ public class LatinIME extends InputMethodService implements
         mWhisperManager = new WhisperManager(this);
         mWhisperManager.setOnTranscriptionResult(text -> {
             // replaces the provisional (composing) text shown while speaking, or clears it when empty
-            mInputLogic.mConnection.commitText(text, 1);
+            final String typed = text.isEmpty() ? "" : mDictationPrefix + text;
+            if (!typed.isEmpty()) mLastDictation = typed;
+            mInputLogic.mConnection.commitText(typed, 1);
             endVoiceShortcut(true);
             return Unit.INSTANCE;
         });
         mWhisperManager.setOnPartialResult(text -> {
-            mInputLogic.mConnection.setComposingText(text, 1);
+            mInputLogic.mConnection.setComposingText(text.isEmpty() ? "" : mDictationPrefix + text, 1);
             return Unit.INSTANCE;
         });
         mWhisperManager.setOnCancelled(() -> {
@@ -569,10 +578,21 @@ public class LatinIME extends InputMethodService implements
             mInputLogic.mConnection.commitText("", 1);
             return Unit.INSTANCE;
         });
+        mWhisperManager.setOnAction(action -> {
+            if (action == DictationAction.SEND) performDictationSend();
+            else undoLastDictation();
+            return Unit.INSTANCE;
+        });
+        mWhisperManager.setOnModelMissing(() -> {
+            // the settings home shows the download card on top (ModelCard)
+            launchSettings();
+            return Unit.INSTANCE;
+        });
         mWhisperManager.setOnStateChanged(state -> {
             if (state == WhisperManager.RecordingState.RECORDING) {
                 // a word the user was typing must not be overwritten by the dictated text
                 mInputLogic.mConnection.finishComposingText();
+                mDictationPrefix = dictationPrefix();
             }
             if (mSuggestionStripView != null) {
                 mSuggestionStripView.updateWhisperState(state);
@@ -583,6 +603,7 @@ public class LatinIME extends InputMethodService implements
             return Unit.INSTANCE;
         });
         mWhisperManager.preloadModel();
+        ModelKeepAliveService.sync(this);
 
         // Register to receive ringer mode change.
         final IntentFilter filter = new IntentFilter();
@@ -1066,6 +1087,39 @@ public class LatinIME extends InputMethodService implements
         if (mVoiceShortcutActive || VoiceShortcut.INSTANCE.requestedNow(this)) {
             mVoiceShortcutActive = true;
             startVoiceShortcutDictation();
+        }
+    }
+
+    /** A space when the cursor sits right after a word or a closing sign; nothing after whitespace, an opening bracket or in an empty field. */
+    private String dictationPrefix() {
+        final CharSequence before = mInputLogic.mConnection.getTextBeforeCursor(1, 0);
+        if (before == null || before.length() == 0) return "";
+        final char c = before.charAt(0);
+        return Character.isWhitespace(c) || "([{\"'«“‘".indexOf(c) >= 0 ? "" : " ";
+    }
+
+    /** "envoie": the field's own action (send, search, go...) or Enter when it has none. */
+    private void performDictationSend() {
+        final EditorInfo editorInfo = getCurrentInputEditorInfo();
+        int action = EditorInfo.IME_ACTION_NONE;
+        if (editorInfo != null) {
+            action = editorInfo.actionId != 0 ? editorInfo.actionId : editorInfo.imeOptions & EditorInfo.IME_MASK_ACTION;
+        }
+        if (action == EditorInfo.IME_ACTION_NONE || action == EditorInfo.IME_ACTION_UNSPECIFIED) {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
+        } else {
+            mInputLogic.mConnection.performEditorAction(action);
+        }
+    }
+
+    /** "annule" said alone: removes the previous dictation if it still sits right before the cursor. */
+    private void undoLastDictation() {
+        final String last = mLastDictation;
+        mLastDictation = "";
+        if (last.isEmpty()) return;
+        final CharSequence before = mInputLogic.mConnection.getTextBeforeCursor(last.length(), 0);
+        if (before != null && TextUtils.equals(before, last)) {
+            mInputLogic.mConnection.deleteTextBeforeCursor(last.length());
         }
     }
 

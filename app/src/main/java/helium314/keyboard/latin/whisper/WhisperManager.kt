@@ -7,9 +7,6 @@ import android.util.Log
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import helium314.keyboard.latin.R
-import helium314.keyboard.latin.settings.Defaults
-import helium314.keyboard.latin.settings.Settings
-import helium314.keyboard.latin.utils.prefs
 import com.k2fsa.sherpa.onnx.Vad
 import kotlinx.coroutines.*
 
@@ -30,7 +27,7 @@ enum class TranscriptionMode {
 
 class WhisperManager(private val context: Context) {
     private var sessionCount = 0
-    private var sherpaClient: SherpaClient? = null
+    private val sherpaClient: SherpaClient? get() = ParakeetHolder.peek()
     private var vad: Vad? = null
     private var streaming: StreamingTranscriber? = null
     private val sherpaModelManager = SherpaModelManager(context)
@@ -51,37 +48,21 @@ class WhisperManager(private val context: Context) {
     var onPartialResult: ((String) -> Unit)? = null
     /** Session dropped (keyboard hidden, engine error): the provisional text must be cleared. */
     var onCancelled: (() -> Unit)? = null
+    /** "envoie" (SEND) or "annule" said alone (CANCEL: take the previous dictation back). */
+    var onAction: ((DictationAction) -> Unit)? = null
+    /** Mic pressed without a local model: the keyboard opens the settings on the download. */
+    var onModelMissing: (() -> Unit)? = null
     var onStateChanged: ((RecordingState) -> Unit)? = null
 
     enum class RecordingState { IDLE, RECORDING, TRANSCRIBING }
 
-    private val prefs get() = context.prefs()
-
-    private val language: String
-        get() = prefs.getString(Settings.PREF_WHISPER_LANGUAGE, Defaults.PREF_WHISPER_LANGUAGE)!!
-
-    private val transcriptionMode: TranscriptionMode
-        get() = TranscriptionMode.fromPref(
-            prefs.getString(Settings.PREF_TRANSCRIPTION_MODE, Defaults.PREF_TRANSCRIPTION_MODE)!!
-        )
-
-    private val deepgramApiKey: String
-        get() = prefs.getString(Settings.PREF_DEEPGRAM_API_KEY, "")!!
-
-    private val liveText: Boolean
-        get() = prefs.getBoolean(Settings.PREF_DICTATION_LIVE_TEXT, Defaults.PREF_DICTATION_LIVE_TEXT)
-
-    private val micButtonMode: MicButtonMode
-        get() = MicButtonMode.fromPref(prefs.getString(Settings.PREF_MIC_BUTTON_MODE, Defaults.PREF_MIC_BUTTON_MODE))
-
-    private val postProcessOptions: PostProcessOptions
-        get() = PostProcessOptions(
-            voiceCommands = prefs.getBoolean(Settings.PREF_DICTATION_VOICE_COMMANDS, Defaults.PREF_DICTATION_VOICE_COMMANDS),
-            removeFillers = prefs.getBoolean(Settings.PREF_DICTATION_REMOVE_FILLERS, Defaults.PREF_DICTATION_REMOVE_FILLERS),
-            replacements = PostProcessOptions.parseReplacements(
-                prefs.getString(Settings.PREF_DICTATION_REPLACEMENTS, "") ?: ""
-            ),
-        )
+    private val dictationPrefs = DictationPrefs(context)
+    private val language get() = dictationPrefs.language
+    private val transcriptionMode get() = dictationPrefs.transcriptionMode
+    private val deepgramApiKey get() = dictationPrefs.deepgramApiKey
+    private val liveText get() = dictationPrefs.liveText
+    private val micButtonMode get() = dictationPrefs.micButtonMode
+    private val postProcessOptions get() = dictationPrefs.postProcessOptions
 
     /** Keyboard VOICE_INPUT key: always a plain toggle, whatever the mic button mode. */
     fun toggleRecording() {
@@ -191,7 +172,7 @@ class WhisperManager(private val context: Context) {
             apiKey = deepgramApiKey,
             language = language,
             onPartialResult = { text ->
-                val shown = synchronized(finalSegments) { (finalSegments + text).joinToString(" ") }
+                val shown = synchronized(finalSegments) { joinAll(finalSegments + text) }
                 scope.launch {
                     // ignore anything arriving after this session was committed or dropped
                     if (deepgramClient === client) onPartialResult?.invoke(postProcess(shown))
@@ -200,7 +181,7 @@ class WhisperManager(private val context: Context) {
             onFinalResult = { text ->
                 FileLogger.log(TAG, "onFinalResult: ${text.length} chars")
                 // added on the WebSocket thread: stopCloudRecording() may commit right after this
-                val shown = synchronized(finalSegments) { finalSegments.add(text); finalSegments.joinToString(" ") }
+                val shown = synchronized(finalSegments) { finalSegments.add(text); joinAll(finalSegments) }
                 scope.launch {
                     if (deepgramClient === client) onPartialResult?.invoke(postProcess(shown))
                 }
@@ -239,7 +220,10 @@ class WhisperManager(private val context: Context) {
         Log.d(TAG, "Starting local recording (Parakeet)")
         if (sherpaClient == null) {
             if (!sherpaModelManager.isInstalled()) {
-                Toast.makeText(context, "Parakeet model not downloaded — open Whisper settings.", Toast.LENGTH_LONG).show()
+                val message = if (dictationPrefs.modelRedownloadNeeded) R.string.dictation_model_redownload_toast
+                else R.string.dictation_model_missing_toast
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                onModelMissing?.invoke()
                 return
             }
             onStateChanged?.invoke(RecordingState.TRANSCRIBING)
@@ -284,10 +268,14 @@ class WhisperManager(private val context: Context) {
 
     /** Every engine result goes through the post-processor before being typed. */
     private fun emitResult(rawText: String) {
-        val text = postProcess(rawText)
-        FileLogger.log(TAG, "emitResult: ${rawText.length} -> ${text.length} chars")
+        val result = TranscriptPostProcessor.processWithAction(rawText, language, postProcessOptions)
+        // "annule" after some text drops this dictation; said alone it undoes the previous one
+        val text = if (result.action == DictationAction.CANCEL) "" else result.text
+        FileLogger.log(TAG, "emitResult: ${rawText.length} -> ${text.length} chars, action=${result.action}")
         // Always delivered, even empty: an empty commit clears provisional (composing) text
         onTranscriptionResult?.invoke(text)
+        val undoPrevious = result.action == DictationAction.CANCEL && result.text.isEmpty()
+        if (result.action == DictationAction.SEND || undoPrevious) onAction?.invoke(result.action!!)
     }
 
     private fun stopRecording() {
@@ -331,7 +319,7 @@ class WhisperManager(private val context: Context) {
         val client = deepgramClient ?: return // already committed
         cloudTimeoutJob?.cancel()
         cloudTimeoutJob = null
-        val (fullText, segments) = synchronized(finalSegments) { finalSegments.joinToString(" ").trim() to finalSegments.size }
+        val (fullText, segments) = synchronized(finalSegments) { joinAll(finalSegments).trim() to finalSegments.size }
         FileLogger.log(TAG, "commitCloudResults: ${fullText.length} chars ($segments segments)")
         emitResult(fullText)
         client.forceClose()
@@ -365,20 +353,17 @@ class WhisperManager(private val context: Context) {
     private fun postProcess(rawText: String): String =
         TranscriptPostProcessor.process(rawText, language, postProcessOptions)
 
+    private fun joinAll(parts: List<String>): String =
+        parts.fold("") { acc, part -> TranscriptPostProcessor.joinSegments(acc, part) }
+
     @Synchronized
     private fun loadSherpaSync(): Boolean = loadSherpaInternal()
 
     private fun loadSherpaInternal(): Boolean {
         if (sherpaClient != null) return true
-        return try {
-            val dir = sherpaModelManager.getModelDir()
-            sherpaClient = SherpaClient(dir)
-            if (vad == null) vad = SherpaClient.createVad(context.assets)
-            true
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to init SherpaClient", e)
-            false
-        }
+        if (ParakeetHolder.get(context) == null) return false
+        if (vad == null) vad = SherpaClient.createVad(context.assets)
+        return true
     }
 
     fun release() {
@@ -391,8 +376,7 @@ class WhisperManager(private val context: Context) {
         streaming = null
         scope.cancel()
         runBlocking(Dispatchers.IO) {
-            sherpaClient?.release()
-            sherpaClient = null
+            if (!dictationPrefs.keepModelLoaded) ParakeetHolder.release()
             vad?.release()
             vad = null
         }

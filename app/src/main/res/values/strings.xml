@@ -1147,4 +1147,20 @@ New dictionary:
     <string name="update_permission_hint">Android needs your permission for WhisperBoard to install updates. Allow it, then tap Install again.</string>
 
     <!-- new strings should go above the section for gesture data gathering -->
+    <!-- WhisperBoard: local model download and keep-alive -->
+    <string name="dictation_model_missing_toast">No dictation model yet. Download it in the settings.</string>
+    <string name="dictation_model_redownload_toast">New dictation model: it must be downloaded again. Opening the settings.</string>
+    <string name="dictation_model_card_missing_title">Dictation model not downloaded</string>
+    <string name="dictation_model_card_missing_summary">Offline dictation runs on your device with Parakeet Ultra: %1$d MB, downloaded once, Wi-Fi recommended.</string>
+    <string name="dictation_model_card_redownload_title">New dictation model</string>
+    <string name="dictation_model_card_redownload_summary">This version switches to Parakeet Ultra, more accurate in all 25 languages. The previous model was removed; download the new one (%1$d MB, once).</string>
+    <string name="dictation_model_download_size">Download (%1$d MB)</string>
+    <string name="dictation_model_later">Later</string>
+    <string name="dictation_keep_loaded_title">Keep the model loaded</string>
+    <string name="dictation_keep_loaded_summary">Dictation starts at once, even after you used another keyboard. Costs about 700 MB of memory and shows a permanent notification.</string>
+    <string name="dictation_keep_loaded_summary_short">Ready for instant dictation</string>
+    <string name="dictation_keep_loaded_channel">Dictation model</string>
+    <string name="dictation_keep_loaded_notification">WhisperBoard dictation model loaded</string>
+    <string name="setup_step_model_title">Download the dictation model</string>
+    <string name="setup_step_model_instruction">Offline dictation runs on your device with Parakeet Ultra (%1$d MB, downloaded once, Wi-Fi recommended). Nothing you say leaves the phone.</string>
 </resources>

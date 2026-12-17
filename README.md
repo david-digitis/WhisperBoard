@@ -33,6 +33,11 @@ recognition, and [Deepgram Nova-3](https://deepgram.com) as an optional cloud en
 - **Text cleanup:** spoken punctuation in French, English, Dutch and German ("point
   d'interrogation", "new line", "Fragezeichen"), hesitations removed (euh, um, ähm), your own word
   replacements (`digitisse => Digitis`), language-aware spacing and sentence capitals.
+- **Voice orders:** end with "envoie" / "send" to press the field's Send or Enter key; say "annule" /
+  "cancel" to drop what you just said, or alone to take the previous dictation back. Dictating over
+  a selection replaces it.
+- **Keep the model loaded** (optional): a small foreground service keeps Parakeet in memory while
+  you use another keyboard, so dictation starts instantly. Costs ~700 MB of RAM and a notification.
 - **AI actions** (optional, Gemini API key): translate, fix grammar, or turn selected text into a
   French or English email, from the action bar above the keyboard.
 - **Voice input for other keyboards:** WhisperBoard registers as a voice input method. The mic

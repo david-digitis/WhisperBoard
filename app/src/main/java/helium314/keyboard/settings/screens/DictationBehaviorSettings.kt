@@ -30,6 +30,7 @@ import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.whisper.MicButtonMode
+import helium314.keyboard.latin.whisper.ModelKeepAliveService
 
 /** Tap / hold / toggle behaviour of the mic buttons (toolbar and action bar). */
 @Composable
@@ -112,6 +113,21 @@ internal fun TextCleanupSection() {
     }
 }
 
+/** Opt-in foreground service that keeps the model in memory while another keyboard is in use. */
+@Composable
+internal fun KeepModelLoadedRow() {
+    val context = LocalContext.current
+    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+        BoolRow(
+            key = Settings.PREF_KEEP_MODEL_LOADED,
+            default = Defaults.PREF_KEEP_MODEL_LOADED,
+            title = stringResource(R.string.dictation_keep_loaded_title),
+            summary = stringResource(R.string.dictation_keep_loaded_summary),
+            onChange = { ModelKeepAliveService.sync(context) },
+        )
+    }
+}
+
 @Composable
 private fun SectionTitle(text: String) {
     Text(text = text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
@@ -119,7 +135,7 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun BoolRow(key: String, default: Boolean, title: String, summary: String) {
+private fun BoolRow(key: String, default: Boolean, title: String, summary: String, onChange: (Boolean) -> Unit = {}) {
     val prefs = LocalContext.current.prefs()
     var checked by remember { mutableStateOf(prefs.getBoolean(key, default)) }
     Row(
@@ -135,6 +151,7 @@ private fun BoolRow(key: String, default: Boolean, title: String, summary: Strin
             onCheckedChange = {
                 checked = it
                 prefs.edit { putBoolean(key, it) }
+                onChange(it)
             }
         )
     }

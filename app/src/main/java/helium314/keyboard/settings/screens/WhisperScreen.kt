@@ -21,11 +21,10 @@ import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.BackButton
 import helium314.keyboard.latin.utils.prefs
-import helium314.keyboard.latin.whisper.SherpaModelManager
+import helium314.keyboard.latin.whisper.ModelDownloadManager
 import helium314.keyboard.latin.whisper.TranscriptionMode
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.preferences.ListPreference
-import kotlinx.coroutines.launch
 
 @Composable
 fun WhisperSettingsScreen(onClickBack: () -> Unit) {
@@ -68,6 +67,7 @@ fun WhisperSettingsScreen(onClickBack: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
             ParakeetModelCard()
+            KeepModelLoadedRow()
         }
     }
 }
@@ -236,15 +236,9 @@ fun createWhisperSettings(context: Context) = listOf(
 @Composable
 private fun ParakeetModelCard() {
     val context = LocalContext.current
-    val modelManager = remember { SherpaModelManager(context) }
-    val scope = rememberCoroutineScope()
-
-    var isInstalled by remember { mutableStateOf(modelManager.isInstalled()) }
-    var isDownloading by remember { mutableStateOf(false) }
-    var progress by remember { mutableFloatStateOf(0f) }
-    var downloadFailed by remember { mutableStateOf(false) }
-
-    val sizeMB = modelManager.totalDownloadSizeBytes() / 1_000_000
+    LaunchedEffect(Unit) { ModelDownloadManager.refresh(context) }
+    val isInstalled = ModelDownloadManager.state is ModelDownloadManager.State.Installed
+    val sizeMB = ModelDownloadManager.sizeMB(context)
 
     Card(
         modifier = Modifier
@@ -287,57 +281,7 @@ private fun ParakeetModelCard() {
                     )
                 }
             }
-
-            if (isDownloading) {
-                Spacer(Modifier.height(8.dp))
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text(
-                    text = "${(progress * 100).toInt()}%",
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.align(Alignment.End)
-                )
-            }
-
-            if (downloadFailed) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.whisper_download_failed),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!isInstalled && !isDownloading) {
-                    OutlinedButton(onClick = {
-                        isDownloading = true
-                        downloadFailed = false
-                        scope.launch {
-                            val ok = modelManager.downloadModel { progress = it }
-                            isDownloading = false
-                            isInstalled = ok
-                            downloadFailed = !ok
-                        }
-                    }) {
-                        Text(stringResource(R.string.whisper_download))
-                    }
-                }
-                if (isInstalled) {
-                    TextButton(onClick = {
-                        modelManager.deleteModel()
-                        isInstalled = false
-                    }) {
-                        Text(
-                            stringResource(R.string.whisper_delete),
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            }
+            ModelDownloadControls(showDelete = true)
         }
     }
 }

@@ -2,6 +2,9 @@ package helium314.keyboard.latin.whisper
 
 import android.content.Context
 import android.util.Log
+import androidx.core.content.edit
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -52,7 +55,10 @@ class SherpaModelManager(private val context: Context) {
         val root = context.getExternalFilesDir(null) ?: return
         for (name in SherpaClient.LEGACY_MODEL_DIR_NAMES) {
             val dir = File(root, name)
-            if (dir.exists() && dir.deleteRecursively()) Log.i(TAG, "Removed obsolete model folder $name")
+            if (dir.exists() && dir.deleteRecursively()) {
+                Log.i(TAG, "Removed obsolete model folder $name")
+                context.prefs().edit { putBoolean(Settings.PREF_MODEL_REDOWNLOAD, true) }
+            }
         }
     }
 
