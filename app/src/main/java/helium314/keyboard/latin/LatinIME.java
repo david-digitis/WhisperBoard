@@ -47,6 +47,7 @@ import helium314.keyboard.keyboard.internal.KeyboardIconsSet;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.latin.common.InsetsOutlineProvider;
 import helium314.keyboard.latin.whisper.ActionBarController;
+import helium314.keyboard.latin.whisper.VoiceShortcut;
 import helium314.keyboard.latin.whisper.WhisperManager;
 import helium314.keyboard.dictionarypack.DictionaryPackConstants;
 import helium314.keyboard.event.Event;
@@ -183,6 +184,8 @@ public class LatinIME extends InputMethodService implements
 
     private final ClipboardHistoryManager mClipboardHistoryManager = new ClipboardHistoryManager(this);
     private WhisperManager mWhisperManager;
+    /** Another keyboard switched to our voice subtype: dictate, then return (whisper/VoiceShortcut.kt). */
+    private boolean mVoiceShortcutActive;
     private ActionBarController mActionBarController;
 
     public static final class UIHandler extends LeakGuardHandlerWrapper<LatinIME> {
@@ -552,11 +555,25 @@ public class LatinIME extends InputMethodService implements
         // Initialize Whisper voice input
         mWhisperManager = new WhisperManager(this);
         mWhisperManager.setOnTranscriptionResult(text -> {
-            mInputLogic.mConnection.finishComposingText();
+            // replaces the provisional (composing) text shown while speaking, or clears it when empty
             mInputLogic.mConnection.commitText(text, 1);
+            endVoiceShortcut(true);
+            return Unit.INSTANCE;
+        });
+        mWhisperManager.setOnPartialResult(text -> {
+            mInputLogic.mConnection.setComposingText(text, 1);
+            return Unit.INSTANCE;
+        });
+        mWhisperManager.setOnCancelled(() -> {
+            // drop the provisional text, nothing was dictated
+            mInputLogic.mConnection.commitText("", 1);
             return Unit.INSTANCE;
         });
         mWhisperManager.setOnStateChanged(state -> {
+            if (state == WhisperManager.RecordingState.RECORDING) {
+                // a word the user was typing must not be overwritten by the dictated text
+                mInputLogic.mConnection.finishComposingText();
+            }
             if (mSuggestionStripView != null) {
                 mSuggestionStripView.updateWhisperState(state);
             }
@@ -844,6 +861,12 @@ public class LatinIME extends InputMethodService implements
     public void onCurrentInputMethodSubtypeChanged(final InputMethodSubtype subtype) {
         // Note that the calling sequence of onCreate() and onCurrentInputMethodSubtypeChanged()
         // is not guaranteed. It may even be called at the same time on a different thread.
+        if (VoiceShortcut.INSTANCE.isVoiceSubtype(subtype)) {
+            // voice shortcut from another keyboard: keep our keyboard subtype, dictate now or on next start
+            mVoiceShortcutActive = true;
+            if (isInputViewShown()) startVoiceShortcutDictation();
+            return;
+        }
         if (subtype.hashCode() == 0x7000000f) {
             // For some reason sometimes the system wants to set the dummy subtype, which messes with the currently enabled subtype.
             // Now that the dummy subtype has a fixed id, we can easily avoid enabling it.
@@ -1039,6 +1062,25 @@ public class LatinIME extends InputMethodService implements
                 currentSettingsValues.mGestureFloatingPreviewTextEnabled);
 
         if (TRACE) Debug.startMethodTracing("/data/trace/latinime");
+
+        if (mVoiceShortcutActive || VoiceShortcut.INSTANCE.requestedNow(this)) {
+            mVoiceShortcutActive = true;
+            startVoiceShortcutDictation();
+        }
+    }
+
+    /** Dictation requested by another keyboard's mic key. If it cannot start, hand the field back at once. */
+    private void startVoiceShortcutDictation() {
+        if (mWhisperManager == null) return;
+        if (!mWhisperManager.isRecording()) mWhisperManager.toggleRecording();
+        if (!mWhisperManager.isRecording()) endVoiceShortcut(true); // no permission, no model, busy...
+    }
+
+    private void endVoiceShortcut(final boolean returnToPreviousKeyboard) {
+        if (!mVoiceShortcutActive) return;
+        mVoiceShortcutActive = false;
+        final boolean switched = returnToPreviousKeyboard && VoiceShortcut.INSTANCE.returnToPreviousKeyboard(this);
+        if (!switched) VoiceShortcut.INSTANCE.resetSubtype(this, mRichImm.getCurrentSubtypeLocale());
     }
 
     @Override
@@ -1054,6 +1096,8 @@ public class LatinIME extends InputMethodService implements
     public void onWindowHidden() {
         super.onWindowHidden();
         Log.i(TAG, "onWindowHidden");
+        if (mWhisperManager != null) mWhisperManager.cancelRecording();
+        endVoiceShortcut(false);
         final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
         if (mainKeyboardView != null) {
             mainKeyboardView.closing();
@@ -1075,6 +1119,8 @@ public class LatinIME extends InputMethodService implements
     void onFinishInputViewInternal(final boolean finishingInput) {
         super.onFinishInputView(finishingInput);
         Log.i(TAG, "onFinishInputView");
+        if (mWhisperManager != null) mWhisperManager.cancelRecording();
+        endVoiceShortcut(false);
         cleanupInternalStateForFinishInput();
     }
 

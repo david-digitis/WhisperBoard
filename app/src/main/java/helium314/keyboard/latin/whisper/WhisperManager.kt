@@ -3,12 +3,6 @@ package helium314.keyboard.latin.whisper
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.util.Log
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -16,6 +10,7 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
+import com.k2fsa.sherpa.onnx.Vad
 import kotlinx.coroutines.*
 
 private const val TAG = "WhisperManager"
@@ -37,6 +32,8 @@ class WhisperManager(private val context: Context) {
     init { FileLogger.init(context) }
     private var sessionCount = 0
     private var sherpaClient: SherpaClient? = null
+    private var vad: Vad? = null
+    private var streaming: StreamingTranscriber? = null
     private val sherpaModelManager = SherpaModelManager(context)
     private val recorder = AudioRecorder()
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -47,17 +44,13 @@ class WhisperManager(private val context: Context) {
     private val micPress = MicPressTracker()
     private var maxDurationJob: Job? = null
     private val finalSegments = mutableListOf<String>()
-    private val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
-    } else {
-        @Suppress("DEPRECATION")
-        context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-    }
 
     val isRecording: Boolean get() = recorder.isActive
 
     var onTranscriptionResult: ((String) -> Unit)? = null
     var onPartialResult: ((String) -> Unit)? = null
+    /** Session dropped (keyboard hidden, engine error): the provisional text must be cleared. */
+    var onCancelled: (() -> Unit)? = null
     var onStateChanged: ((RecordingState) -> Unit)? = null
 
     enum class RecordingState { IDLE, RECORDING, TRANSCRIBING }
@@ -75,6 +68,9 @@ class WhisperManager(private val context: Context) {
     private val deepgramApiKey: String
         get() = prefs.getString(Settings.PREF_DEEPGRAM_API_KEY, "")!!
 
+    private val liveText: Boolean
+        get() = prefs.getBoolean(Settings.PREF_DICTATION_LIVE_TEXT, Defaults.PREF_DICTATION_LIVE_TEXT)
+
     private val micButtonMode: MicButtonMode
         get() = MicButtonMode.fromPref(prefs.getString(Settings.PREF_MIC_BUTTON_MODE, Defaults.PREF_MIC_BUTTON_MODE))
 
@@ -87,8 +83,29 @@ class WhisperManager(private val context: Context) {
             ),
         )
 
+    /** Keyboard VOICE_INPUT key: always a plain toggle, whatever the mic button mode. */
     fun toggleRecording() {
-        if (recorder.isActive) releaseRecord() else pressRecord()
+        if (recorder.isActive) stopRecording() else startSession()
+    }
+
+    /** Keyboard hidden or field left while recording: drop the audio, nothing is transcribed or typed. */
+    fun cancelRecording() {
+        if (!recorder.isActive) return
+        FileLogger.log(TAG, "cancelRecording")
+        maxDurationJob?.cancel()
+        maxDurationJob = null
+        cloudTimeoutJob?.cancel()
+        cloudTimeoutJob = null
+        recorder.onAudioChunk = null
+        recorder.onSamples = null
+        recorder.stop()
+        streaming?.discard()
+        streaming = null
+        deepgramClient?.forceClose()
+        deepgramClient = null
+        synchronized(finalSegments) { finalSegments.clear() }
+        onCancelled?.invoke()
+        onStateChanged?.invoke(RecordingState.IDLE)
     }
 
     /** Mic button ACTION_DOWN. Tap, hold or toggle semantics come from [MicPressTracker]. */
@@ -131,14 +148,7 @@ class WhisperManager(private val context: Context) {
         if (deepgramApiKey.isBlank()) return false
         if (mode == TranscriptionMode.CLOUD) return true
         // AUTO: check network
-        return isNetworkAvailable()
-    }
-
-    private fun isNetworkAvailable(): Boolean {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(network) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        return NetworkUtils.isAvailable(context)
     }
 
     fun preloadModel() {
@@ -176,22 +186,30 @@ class WhisperManager(private val context: Context) {
         FileLogger.log(TAG, "startCloudRecording — creating DeepgramClient")
         finalSegments.clear()
 
-        val client = DeepgramClient(
+        lateinit var client: DeepgramClient
+        client = DeepgramClient(
             apiKey = deepgramApiKey,
             language = language,
             onPartialResult = { text ->
-                scope.launch { onPartialResult?.invoke(text) }
+                val shown = synchronized(finalSegments) { (finalSegments + text).joinToString(" ") }
+                scope.launch {
+                    // ignore anything arriving after this session was committed or dropped
+                    if (deepgramClient === client) onPartialResult?.invoke(postProcess(shown))
+                }
             },
             onFinalResult = { text ->
-                FileLogger.log(TAG, "onFinalResult: \"${text.take(60)}\"")
-                finalSegments.add(text)
-                scope.launch { onPartialResult?.invoke(finalSegments.joinToString(" ") + " ...") }
+                FileLogger.log(TAG, "onFinalResult: ${text.length} chars")
+                // added on the WebSocket thread: stopCloudRecording() may commit right after this
+                val shown = synchronized(finalSegments) { finalSegments.add(text); finalSegments.joinToString(" ") }
+                scope.launch {
+                    if (deepgramClient === client) onPartialResult?.invoke(postProcess(shown))
+                }
             },
             onError = { error ->
                 FileLogger.log(TAG, "onError: $error")
                 scope.launch {
                     Toast.makeText(context, "Cloud STT error: $error", Toast.LENGTH_SHORT).show()
-                    onStateChanged?.invoke(RecordingState.IDLE)
+                    if (deepgramClient === client) cancelRecording()
                 }
             },
             onStreamClosed = {
@@ -199,8 +217,8 @@ class WhisperManager(private val context: Context) {
                 scope.launch { commitCloudResults() }
             }
         )
-        client.connect()
         deepgramClient = client
+        client.connect()
 
         // Stream audio chunks to Deepgram
         recorder.onAudioChunk = { bytes -> client.sendAudio(bytes) }
@@ -212,7 +230,7 @@ class WhisperManager(private val context: Context) {
             onStateChanged?.invoke(RecordingState.IDLE)
             return
         }
-        vibrate(50)
+        Haptics.vibrate(context, 50)
         onStateChanged?.invoke(RecordingState.RECORDING)
         armMaxDuration()
     }
@@ -233,14 +251,20 @@ class WhisperManager(private val context: Context) {
             }
         }
 
-        recorder.onAudioChunk = null // local mode: accumulate
+        val client = sherpaClient ?: return
+        val transcriber = StreamingTranscriber(client, vad, liveText) { text ->
+            scope.launch { if (recorder.isActive || isTranscribing) onPartialResult?.invoke(postProcess(text)) }
+        }
+        streaming = transcriber
+        recorder.onAudioChunk = null
+        recorder.onSamples = { samples -> transcriber.feed(samples) }
         if (!recorder.start()) {
             Log.e(TAG, "Failed to start audio recording")
             Toast.makeText(context, "Microphone unavailable", Toast.LENGTH_SHORT).show()
             onStateChanged?.invoke(RecordingState.IDLE)
             return
         }
-        vibrate(50)
+        Haptics.vibrate(context, 50)
         onStateChanged?.invoke(RecordingState.RECORDING)
         armMaxDuration()
     }
@@ -258,15 +282,16 @@ class WhisperManager(private val context: Context) {
 
     /** Every engine result goes through the post-processor before being typed. */
     private fun emitResult(rawText: String) {
-        val text = TranscriptPostProcessor.process(rawText, language, postProcessOptions)
-        FileLogger.log(TAG, "emitResult: \"${rawText.take(60)}\" -> \"${text.take(60)}\"")
-        if (text.isNotBlank()) onTranscriptionResult?.invoke(text)
+        val text = postProcess(rawText)
+        FileLogger.log(TAG, "emitResult: ${rawText.length} -> ${text.length} chars")
+        // Always delivered, even empty: an empty commit clears provisional (composing) text
+        onTranscriptionResult?.invoke(text)
     }
 
     private fun stopRecording() {
         maxDurationJob?.cancel()
         maxDurationJob = null
-        vibrate(100)
+        Haptics.vibrate(context, 100)
         if (deepgramClient != null) {
             stopCloudRecording()
         } else {
@@ -304,45 +329,39 @@ class WhisperManager(private val context: Context) {
         val client = deepgramClient ?: return // already committed
         cloudTimeoutJob?.cancel()
         cloudTimeoutJob = null
-        val fullText = finalSegments.joinToString(" ").trim()
-        FileLogger.log(TAG, "commitCloudResults: \"${fullText.take(80)}\" (${finalSegments.size} segments)")
-        if (fullText.isNotBlank()) emitResult(fullText)
+        val (fullText, segments) = synchronized(finalSegments) { finalSegments.joinToString(" ").trim() to finalSegments.size }
+        FileLogger.log(TAG, "commitCloudResults: ${fullText.length} chars ($segments segments)")
+        emitResult(fullText)
         client.forceClose()
         deepgramClient = null
         onStateChanged?.invoke(RecordingState.IDLE)
     }
 
     private fun stopLocalRecording() {
-        val audioData = recorder.stop()
-        Log.d(TAG, "Recording stopped, ${audioData.size} samples")
-
-        if (audioData.isEmpty()) {
-            Log.w(TAG, "No audio data recorded")
+        recorder.onSamples = null
+        recorder.stop()
+        val transcriber = streaming
+        streaming = null
+        if (transcriber == null) {
             onStateChanged?.invoke(RecordingState.IDLE)
             return
         }
-
         onStateChanged?.invoke(RecordingState.TRANSCRIBING)
         isTranscribing = true
-
-        transcriptionJob = scope.launch {
-            try {
-                val client = sherpaClient ?: return@launch
-                val text = withContext(Dispatchers.IO) {
-                    client.transcribe(audioData)
+        transcriber.finish { finalText ->
+            scope.launch {
+                try {
+                    emitResult(finalText)
+                } finally {
+                    isTranscribing = false
+                    onStateChanged?.invoke(RecordingState.IDLE)
                 }
-                Log.d(TAG, "Transcription: $text")
-                if (text.isNotBlank()) emitResult(text)
-            } catch (e: CancellationException) {
-                Log.d(TAG, "Transcription cancelled")
-            } catch (e: Exception) {
-                Log.e(TAG, "Transcription failed", e)
-            } finally {
-                isTranscribing = false
-                onStateChanged?.invoke(RecordingState.IDLE)
             }
         }
     }
+
+    private fun postProcess(rawText: String): String =
+        TranscriptPostProcessor.process(rawText, language, postProcessOptions)
 
     @Synchronized
     private fun loadSherpaSync(): Boolean = loadSherpaInternal()
@@ -352,19 +371,11 @@ class WhisperManager(private val context: Context) {
         return try {
             val dir = sherpaModelManager.getModelDir()
             sherpaClient = SherpaClient(dir)
+            if (vad == null) vad = SherpaClient.createVad(context.assets)
             true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to init SherpaClient", e)
             false
-        }
-    }
-
-    private fun vibrate(ms: Long) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator.vibrate(ms)
         }
     }
 
@@ -373,10 +384,15 @@ class WhisperManager(private val context: Context) {
         deepgramClient?.forceClose()
         deepgramClient = null
         recorder.onAudioChunk = null
+        recorder.onSamples = null
+        streaming?.discard()
+        streaming = null
         scope.cancel()
         runBlocking(Dispatchers.IO) {
             sherpaClient?.release()
             sherpaClient = null
+            vad?.release()
+            vad = null
         }
     }
 }

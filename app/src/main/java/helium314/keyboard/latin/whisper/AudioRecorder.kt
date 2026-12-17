@@ -20,6 +20,9 @@ class AudioRecorder {
     /** Optional callback for streaming mode — receives raw PCM 16-bit chunks as ByteArray */
     var onAudioChunk: ((ByteArray) -> Unit)? = null
 
+    /** Optional callback for local live dictation: float PCM chunks, nothing is accumulated. */
+    var onSamples: ((FloatArray) -> Unit)? = null
+
     val isActive: Boolean get() = isRecording
 
     @SuppressLint("MissingPermission")
@@ -63,7 +66,10 @@ class AudioRecorder {
                 val read = recorder.read(buffer, 0, buffer.size)
                 if (read > 0) {
                     val chunkCallback = onAudioChunk
-                    if (chunkCallback != null) {
+                    val samplesCallback = onSamples
+                    if (samplesCallback != null) {
+                        samplesCallback(shortToFloat(buffer, read))
+                    } else if (chunkCallback != null) {
                         // Streaming mode: convert shorts to little-endian bytes and send
                         val byteBuffer = java.nio.ByteBuffer.allocate(read * 2)
                             .order(java.nio.ByteOrder.LITTLE_ENDIAN)
@@ -139,8 +145,8 @@ class AudioRecorder {
         recordingThread = null
     }
 
-    private fun shortToFloat(data: ShortArray): FloatArray {
-        return FloatArray(data.size) { i ->
+    private fun shortToFloat(data: ShortArray, count: Int = data.size): FloatArray {
+        return FloatArray(count) { i ->
             (data[i] / 32767.0f).coerceIn(-1f, 1f)
         }
     }

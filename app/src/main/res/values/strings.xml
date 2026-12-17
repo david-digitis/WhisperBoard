@@ -1111,12 +1111,15 @@ New dictionary:
     <string name="gemini_settings_title">AI Actions</string>
 
     <!-- Dictation behaviour -->
+    <string name="voice_shortcut_subtype_label">WhisperBoard dictation</string>
     <string name="dictation_mic_mode_title">Mic button</string>
     <string name="dictation_mic_mode_description">Tap or hold: a quick tap starts and the next tap stops; keep the button pressed to talk and release to stop.</string>
     <string name="dictation_mic_mode_auto">Tap or hold</string>
     <string name="dictation_mic_mode_hold">Hold</string>
     <string name="dictation_mic_mode_toggle">Tap</string>
     <string name="dictation_max_duration_reached">Recording stopped after 3 minutes</string>
+    <string name="dictation_live_text_title">Live text while speaking</string>
+    <string name="dictation_live_text_summary">Shows provisional text about once a second with the local engine. Turn off on a slow phone.</string>
     <string name="dictation_cleanup_title">Text cleanup</string>
     <string name="dictation_voice_commands_title">Spoken punctuation</string>
     <string name="dictation_voice_commands_summary">“point d\'interrogation”, “new line”, “Fragezeichen”… become the symbol</string>

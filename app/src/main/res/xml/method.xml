@@ -1300,4 +1300,17 @@
         android:imeSubtypeExtraValue="AsciiCapable,EnabledWhenDefaultIsNotAsciiCapable,EmojiCapable"
         android:isAsciiCapable="true"
     />
+    <!-- WhisperBoard as the voice input of other keyboards (see whisper/VoiceShortcut.kt):
+         their mic key switches to this auxiliary "voice" subtype, LatinIME dictates and returns.
+         HeliBoard's own subtype list skips non-keyboard modes (SubtypeUtils.getResourceSubtypes). -->
+    <subtype android:icon="@drawable/ic_ime_switcher"
+        android:label="@string/voice_shortcut_subtype_label"
+        android:subtypeId="0x5768b0a1"
+        android:imeSubtypeLocale="zz"
+        android:languageTag="und"
+        android:imeSubtypeMode="voice"
+        android:imeSubtypeExtraValue="TrySuppressingImeSwitcher"
+        android:isAuxiliary="true"
+        android:overridesImplicitlyEnabledSubtype="false"
+    />
 </input-method>

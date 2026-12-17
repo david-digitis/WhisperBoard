@@ -48,6 +48,11 @@ fun getResourceSubtypes(resources: Resources): List<InputMethodSubtype> {
             val localeString = xml.getAttributeValue(namespace, "imeSubtypeLocale").intern()
             val languageTag = xml.getAttributeValue(namespace, "languageTag").intern()
             val imeSubtypeMode = xml.getAttributeValue(namespace, "imeSubtypeMode")
+            if (imeSubtypeMode != "keyboard") {
+                // e.g. WhisperBoard's "voice" shortcut subtype: for the system only, never a layout
+                eventType = xml.next()
+                continue
+            }
             val imeSubtypeExtraValue = xml.getAttributeValue(namespace, "imeSubtypeExtraValue").intern()
             val isAsciiCapable = xml.getAttributeBooleanValue(namespace, "isAsciiCapable", false)
             val b = InputMethodSubtype.InputMethodSubtypeBuilder()

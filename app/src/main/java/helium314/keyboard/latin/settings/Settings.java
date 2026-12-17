@@ -189,6 +189,7 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_DICTATION_VOICE_COMMANDS = "dictation_voice_commands";
     public static final String PREF_DICTATION_REMOVE_FILLERS = "dictation_remove_fillers";
     public static final String PREF_DICTATION_REPLACEMENTS = "dictation_replacements";
+    public static final String PREF_DICTATION_LIVE_TEXT = "dictation_live_text";
 
     // Emoji
     public static final String PREF_EMOJI_MAX_SDK = "emoji_max_sdk";

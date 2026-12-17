@@ -1,0 +1,8 @@
+* live text while speaking with the local engine (Silero VAD + Parakeet, can be turned off)
+* mic button: quick tap starts, next tap stops; long press stays push-to-talk (modes in settings)
+* spoken punctuation in FR/EN/NL/DE ("point d'interrogation", "new line", "Fragezeichen")
+* hesitations removed (euh, um, ähm), your own word replacements, better spacing and capitals
+* WhisperBoard can be the voice input of other keyboards (their mic key switches to it and back)
+* in-app updates from GitHub releases, checksum and signature verified, never without a tap
+* recordings started with a tap stop after 3 minutes; closing the keyboard drops the audio
+* no dictated text in the debug log anymore

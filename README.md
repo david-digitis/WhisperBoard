@@ -1,6 +1,10 @@
 # WhisperBoard
 
-Android keyboard with **voice transcription** — on-device or cloud-powered. Built on [HeliBoard](https://github.com/Helium314/HeliBoard) with [whisper.cpp](https://github.com/ggerganov/whisper.cpp) for local STT and [Deepgram Nova-3](https://deepgram.com) for near-instant cloud STT.
+Android keyboard with **voice dictation**, on-device or cloud-powered. A fork of
+[HeliBoard](https://github.com/Helium314/HeliBoard) (the full keyboard) with
+[NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8)
+running through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) for private local speech
+recognition, and [Deepgram Nova-3](https://deepgram.com) as an optional cloud engine.
 
 [Download latest APK](https://github.com/david-digitis/WhisperBoard/releases/latest)
 
@@ -10,115 +14,118 @@ Android keyboard with **voice transcription** — on-device or cloud-powered. Bu
   <img src="screenshots/recording.jpg" width="200" alt="Recording — mic button turns red"/>
   <img src="screenshots/transcribing.jpg" width="200" alt="Transcribing — mic button turns orange"/>
   <img src="screenshots/result.jpg" width="200" alt="Result — text inserted"/>
-  <img src="screenshots/whisper-settings.jpg" width="200" alt="Whisper settings — model and language selection"/>
+  <img src="screenshots/whisper-settings.jpg" width="200" alt="Voice input settings"/>
 </p>
 
 **Left to right:** Recording (red mic) | Transcribing (orange mic) | Result | Settings
 
 ## Features
 
-- **Two transcription modes:**
-  - **Cloud (Deepgram Nova-3):** near-instant results (~300ms), text appears as you speak
-  - **Local (Whisper):** 100% on-device, no internet required, no data sent anywhere
-  - **Auto:** uses cloud when available, falls back to local offline
-- 3 Whisper models: **Base** (142 MB), **Small** (488 MB), **Small FR** (488 MB, French-optimized)
-- In-app model download
-- Language support: French, English, Dutch, German, Auto-detect
-- Visual feedback: red mic while recording, orange while transcribing
-- Haptic feedback on start/stop recording
-- Full HeliBoard keyboard: AZERTY/QWERTY, autocorrect, themes, gesture typing
+- **Local engine (default):** Parakeet TDT v3, 100% on-device, works offline, nothing leaves the
+  phone. Automatic punctuation and capitalization, 25 European languages detected automatically.
+  About 640 MB, downloaded once from the settings.
+- **Live text:** with the local engine, provisional text appears while you speak and is replaced
+  by the final transcript when you stop (can be turned off on slow phones).
+- **Cloud engine (optional):** Deepgram Nova-3, ~300 ms latency, streaming. Needs your own API key.
+- **Auto mode:** cloud when online, local otherwise.
+- **Mic button:** quick tap starts and the next tap stops, or keep it pressed to talk and release
+  to stop. Three modes in settings (tap or hold, hold only, tap only).
+- **Text cleanup:** spoken punctuation in French, English, Dutch and German ("point
+  d'interrogation", "new line", "Fragezeichen"), hesitations removed (euh, um, ähm), your own word
+  replacements (`digitisse => Digitis`), language-aware spacing and sentence capitals.
+- **AI actions** (optional, Gemini API key): translate, fix grammar, or turn selected text into a
+  French or English email, from the action bar above the keyboard.
+- **Voice input for other keyboards:** WhisperBoard registers as a voice input method. The mic
+  key of HeliBoard, OpenBoard, AOSP-style and many other keyboards switches to it, you dictate,
+  and the previous keyboard comes back by itself.
+- **In-app updates** from GitHub releases, verified by checksum and signature, never without a tap.
+- Everything HeliBoard offers: layouts, autocorrect, gesture typing, themes, clipboard history.
 
 ## How it works
 
-1. Tap the **mic button** in the toolbar (short vibration)
-2. Speak
-3. Tap the mic button again (longer vibration)
-4. Text appears in the input field
+1. Tap the **mic button** in the toolbar (short vibration).
+2. Speak. With the local engine, text appears as you go.
+3. Tap again (longer vibration), or release if you were holding the button.
+4. The final text replaces the provisional one.
 
-In **Cloud mode**, results are nearly instantaneous. In **Local mode**, transcription takes 2-5 seconds depending on the model.
+Recordings started with a tap stop by themselves after 3 minutes. Closing the keyboard while
+recording drops the audio: nothing is transcribed or typed behind your back.
 
-## Cloud mode setup (optional)
-
-Cloud mode uses [Deepgram](https://deepgram.com) for fast, accurate speech-to-text. You get **$200 free credit** on signup (enough for ~430 hours of dictation).
-
-1. Create a free account at [deepgram.com](https://deepgram.com)
-2. Generate an API key in your dashboard
-3. Open WhisperBoard settings > **Whisper Voice Input**
-4. Set mode to **Cloud** or **Auto**
-5. Paste your API key
-
-Your API key is stored locally on your device. Audio is streamed to Deepgram's servers for transcription — if privacy is a concern, use **Local** mode instead.
-
-**Cost:** ~$0.0077/min (pay-as-you-go). Typical keyboard dictation usage costs a few dollars per month.
-
-## Install
-
-### From APK (recommended)
+## Setup
 
 1. Download the latest APK from [Releases](https://github.com/david-digitis/WhisperBoard/releases/latest)
-2. Install on your Android device (enable "Install from unknown sources" if needed)
-3. Go to **Settings > System > Languages & Input > On-screen keyboard** and enable WhisperBoard
-4. Switch to WhisperBoard in any text field
-5. Open WhisperBoard settings > **Whisper Voice Input** > download a model (for local mode) or enter your Deepgram API key (for cloud mode)
+   and install it (Android asks you to allow installs from this source once).
+2. **Settings > System > Languages & input > On-screen keyboard**: enable WhisperBoard.
+3. Switch to WhisperBoard in any text field.
+4. WhisperBoard settings > **Whisper Voice Input** > **Download** the Parakeet model (~640 MB,
+   plan for Wi-Fi and 700 MB free). Needs about 4 GB of RAM to run comfortably.
+
+### Cloud engine (optional)
+
+1. Create a free account at [deepgram.com](https://deepgram.com) ($200 of free credit).
+2. Generate an API key in your dashboard.
+3. WhisperBoard settings > **Whisper Voice Input** > mode **Cloud** or **Auto**, paste the key.
+
+The key is stored on your device only. Audio is streamed to Deepgram's servers in this mode;
+if that is a concern, stay on **Local**. Cost is about $0.0077 per minute.
 
 ### Updates
 
-WhisperBoard checks GitHub once a day (when you open its settings) and offers new releases
-under **Settings > About > Check for updates**. The APK is downloaded from this repository only,
+WhisperBoard checks GitHub once a day when you open its settings and offers new releases under
+**Settings > About > Check for updates**. The APK is downloaded from this repository only,
 verified against the published SHA-256 checksum, then handed to the Android installer, which
-also requires it to be signed with the same key. Nothing is downloaded or installed without
-your tap. The check can be disabled in About.
+also requires it to be signed with the same key as the installed app. Nothing is downloaded or
+installed without your tap. The check can be disabled in About.
 
 [Obtainium](https://github.com/ImranR98/Obtainium) users can track this repository too.
 
-### Build from source
+## Build from source
 
-Requirements: Android Studio, NDK 28+, CMake 3.22+
+Requirements: Android Studio or JDK 21 with the Android SDK (API 35).
 
 ```bash
-git clone --recurse-submodules https://github.com/david-digitis/WhisperBoard.git
+git clone https://github.com/david-digitis/WhisperBoard.git
 cd WhisperBoard
 ./gradlew assembleDebug
 ```
 
-The APK will be at `app/build/outputs/apk/debug/WhisperBoard_3.7-debug.apk`.
-
-## Models (local mode)
-
-| Model | Size | Speed | Accuracy | Best for |
-|-------|------|-------|----------|----------|
-| Base  | 142 MB | ~2s | Good | Quick notes |
-| Small | 488 MB | ~5s | Very good | General use |
-| Small FR | 488 MB | ~5s | Excellent (French) | French dictation (recommended) |
-
-Models are downloaded in-app and stored locally on your device.
+The APK lands in `app/build/outputs/apk/debug/`. Release builds are signed with a keystore
+described by a `keystore.properties` file at the repository root (gitignored); without it the
+release APK is unsigned. Maintainers publish with `scripts/release.sh <version>`, which uploads
+the APK and its `.sha256` together (the in-app updater refuses a release without the checksum).
 
 ## Architecture
 
 ```
-WhisperBoard/
-├── app/                          # HeliBoard keyboard app
-│   └── src/main/java/.../whisper/
-│       ├── WhisperManager.kt     # Recording + transcription orchestrator (cloud/local routing)
-│       ├── DeepgramClient.kt     # Deepgram Nova-3 WebSocket streaming client
-│       ├── WhisperModelManager.kt # Local model download management
-│       └── AudioRecorder.kt      # 16kHz PCM mono recording (streaming + batch modes)
-├── whisperlib/                   # Android library module
-│   └── src/main/jni/whisper/
-│       ├── jni.c                 # C bridge (14 JNI functions)
-│       └── CMakeLists.txt        # whisper.cpp build config
-└── whisper.cpp/                  # Git submodule (v1.8.3)
+app/src/main/java/helium314/keyboard/
+├── latin/whisper/
+│   ├── WhisperManager.kt          # orchestrates recording, engine choice, results
+│   ├── MicPressTracker.kt         # tap / hold / toggle semantics of the mic button
+│   ├── AudioRecorder.kt           # 16 kHz mono PCM capture
+│   ├── SherpaClient.kt            # Parakeet TDT v3 via sherpa-onnx, Silero VAD loader
+│   ├── StreamingTranscriber.kt    # VAD segmentation + live partial results
+│   ├── SherpaModelManager.kt      # model download (Hugging Face), atomic multi-file
+│   ├── DeepgramClient.kt          # Deepgram Nova-3 WebSocket streaming client
+│   ├── TranscriptPostProcessor.kt # replacements, fillers, spoken punctuation, spacing
+│   ├── VoiceCommands.kt           # per-language command and filler tables
+│   ├── GeminiClient.kt            # AI actions (translate, grammar, email)
+│   └── ActionBarController.kt     # mic + AI action buttons above the keyboard
+├── latin/update/                  # in-app updater (check, download, verify, install)
+└── settings/screens/              # WhisperScreen, DictationBehaviorSettings, UpdateCard
+app/libs/sherpa-onnx-1.12.40.aar   # prebuilt sherpa-onnx (k2-fsa)
+app/src/main/assets/silero_vad.onnx# Silero voice activity detection model
 ```
 
 ## Credits
 
-- [HeliBoard](https://github.com/Helium314/HeliBoard) — the keyboard (GPL-3.0)
-- [whisper.cpp](https://github.com/ggerganov/whisper.cpp) — C/C++ port of OpenAI Whisper (MIT)
-- [kaiboard](https://github.com/kaisoapbox/kaiboard) — JNI bridge reference
-- [Deepgram](https://deepgram.com) — cloud STT API
-- [OkHttp](https://square.github.io/okhttp/) — WebSocket client
+- [HeliBoard](https://github.com/Helium314/HeliBoard), the keyboard (GPL-3.0)
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), on-device inference runtime (Apache-2.0)
+- [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA (CC-BY-4.0),
+  int8 export by [csukuangfj](https://huggingface.co/csukuangfj)
+- [Silero VAD](https://github.com/snakers4/silero-vad), voice activity detection (MIT)
+- [Deepgram](https://deepgram.com), cloud speech-to-text API
+- [OkHttp](https://square.github.io/okhttp/), HTTP and WebSocket client
 
 ## License
 
-- Keyboard (HeliBoard fork): [GPL-3.0](LICENSE)
-- whisper.cpp: [MIT](whisper.cpp/LICENSE)
+[GPL-3.0](LICENSE), like HeliBoard.

@@ -66,6 +66,13 @@ internal fun MicButtonModeSelector() {
                 }
             }
         }
+        Spacer(Modifier.height(4.dp))
+        BoolRow(
+            key = Settings.PREF_DICTATION_LIVE_TEXT,
+            default = Defaults.PREF_DICTATION_LIVE_TEXT,
+            title = stringResource(R.string.dictation_live_text_title),
+            summary = stringResource(R.string.dictation_live_text_summary),
+        )
     }
 }
 

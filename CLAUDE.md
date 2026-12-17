@@ -2,41 +2,74 @@
 
 ## Quoi
 
-Clavier Android avec **transcription vocale**, fork de
-[HeliBoard](https://github.com/Helium314/HeliBoard). Bouton micro dans la
-toolbar → dictée insérée dans le champ courant.
+Clavier Android avec **dictée vocale**, fork de
+[HeliBoard](https://github.com/Helium314/HeliBoard). Bouton micro dans la toolbar
+et dans la barre d'actions → texte inséré dans le champ courant.
 
-Deux moteurs STT :
-- **Cloud — Deepgram Nova-3** : ~300 ms, quasi instantané (cle API saisie dans les settings in-app, jamais committee)
-- **Local — whisper.cpp** : 100 % on-device, hors-ligne, aucune donnee envoyee
-- **Auto** : cloud si dispo, bascule local hors-ligne
+Deux moteurs :
 
-3 modeles Whisper (Base 142 Mo / Small 488 Mo / Small FR), telechargement in-app.
-Langues : FR, EN, NL, DE, auto.
+- **Local (défaut)** : NVIDIA **Parakeet TDT 0.6B v3** via sherpa-onnx (AAR précompilé
+  dans `app/libs/`), ~640 Mo téléchargés in-app depuis Hugging Face, 25 langues
+  détectées, ponctuation auto. Hors-ligne, rien ne sort du téléphone.
+- **Cloud (optionnel)** : Deepgram Nova-3 en streaming WebSocket, clé API saisie dans
+  les réglages, stockée côté appareil.
+- **Auto** : cloud si réseau, sinon local.
+
+Depuis 3.9 (en cours) : texte en direct pendant la parole (VAD Silero embarqué dans
+`assets/silero_vad.onnx` + décodage par segments), bouton micro « tap ou maintien »,
+nettoyage du texte (ponctuation dictée FR/EN/NL/DE, hésitations, remplacements perso),
+mises à jour intégrées depuis les releases GitHub.
 
 ## Stack
 
-- **Kotlin / Java** (clavier, UI, logique STT) + **C++** (whisper.cpp via NDK/CMake)
-- **Gradle KTS** (`build.gradle.kts`), `./gradlew assembleRelease`
-- APK distribues via GitHub Releases (repo **public** `david-digitis/WhisperBoard`)
+- **Kotlin / Java** (clavier HeliBoard, UI Compose pour les réglages, logique dictée
+  dans `app/src/main/java/helium314/keyboard/latin/whisper/`, updater dans `latin/update/`)
+- **Gradle KTS**, JDK 21 (celui d'Android Studio : `C:/Program Files/Android/Android Studio/jbr`)
+- Tests unitaires : `./gradlew :app:testDebugUnitTest --tests "helium314.keyboard.latin.whisper.*"`
+  (JUnit + Robolectric). Logique testable isolée : `MicPressTracker`, `TranscriptPostProcessor`,
+  `ReleaseVersion`, `UpdateChecker.parse`.
+- Plus de C++ ni de submodule whisper.cpp depuis la 3.8.
 
-## Place dans l'ecosysteme
+## Release
 
-Successeur de **DICTABOARD** (abandonne — ex-fork HeliBoard+Whisper++, retire
-du monorepo DAVID-DEV). Cousin de **DIKTO** (meme besoin dictee, mais desktop
-Electron + sherpa-onnx). Un dossier `.tmp-sherpa/` indique une exploration
-sherpa-onnx (Parakeet) en cours — code experimental, hors build principal.
+- `scripts/release.sh <version>` : vérifie `versionName`, build release signé, génère le
+  `.sha256`, tag `v<version>`, release GitHub avec APK **et** `.sha256` (l'updater in-app
+  refuse une release sans empreinte). Notes en **anglais** : lecteurs MakeUseOf et
+  rapporteurs d'issues sont anglophones.
+- Le workflow GitHub Actions `build.yml` échoue depuis avril 2026 et ne produirait qu'un
+  APK debug : ne pas compter dessus.
+- `applicationId` est encore `helium314.keyboard` (celui d'HeliBoard, les deux ne
+  s'installent pas côte à côte). Le changer casse la mise à jour des installations
+  existantes : décision de David, pas prise au 2026-12-17.
 
-## Securite
+## Sécurité
 
-- `whisperboard-release.jks` (keystore de signature release) : **JAMAIS
-  committer**. Gitignore + absent de l'historique (verifie). Sans lui pas de
-  build release signe — le garder hors repo (backup perso securise).
-- `local.properties`, `keystore.properties` : gitignored, jamais committes.
-- Cle Deepgram : saisie dans les settings de l'app, stockee cote appareil.
+- `whisperboard-release.jks` et `keystore.properties` (mot de passe) : racine du repo,
+  gitignorés, **jamais committés**. L'ancien mot de passe était dans l'historique git public,
+  il a été changé le 2026-12-17. Sans ces fichiers le build release sort non signé.
+- Jamais de texte dicté dans `FileLogger` (fichier `whisper_debug.log`) : longueurs seulement.
+- L'updater ne télécharge que depuis `david-digitis/WhisperBoard`, vérifie le SHA-256 publié,
+  et Android impose la même clé de signature. Rien sans un appui de l'utilisateur.
+- L'enregistrement est abandonné quand le clavier se ferme (`cancelRecording`).
+
+## Tests sur appareil
+
+- Le téléphone de David (Xiaomi, Android 17) a **Dictus** comme clavier actif. Tant que
+  WhisperBoard n'est pas le clavier courant, le `SystemBroadcastReceiver` d'HeliBoard tue le
+  processus à chaque réinstallation (HyperOS rejoue l'événement ~1 min) : écran noir.
+  Parade : `adb shell ime set helium314.keyboard/.latin.LatinIME` le temps du test.
+- Les écrans sécurité HyperOS ignorent `adb shell input tap` ; permission d'installation :
+  `adb shell appops set helium314.keyboard REQUEST_INSTALL_PACKAGES allow`.
+
+## Concurrents suivis (2026-12)
+
+- [Dictus](https://github.com/getdictus/dictus-android) : dictée + clavier maison basique.
+- [Parakeetype](https://github.com/theScrabi/Parakeetype) : dictée seule, texte en direct,
+  mode « moteur vocal » pour les autres claviers, sur F-Droid (onnxruntime depuis Maven,
+  aucune exception F-Droid). Notre AAR local sherpa-onnx est le blocage F-Droid à lever.
 
 ## Liens
 
 - Repo : <https://github.com/david-digitis/WhisperBoard> (public)
 - Upstream : <https://github.com/Helium314/HeliBoard> (voir `README-upstream.md`)
-- STT local : <https://github.com/ggerganov/whisper.cpp>
+- Article : <https://www.makeuseof.com/offline-voice-typing-on-android-with-whisperboard/>
