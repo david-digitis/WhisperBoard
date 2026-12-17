@@ -26,5 +26,22 @@ the system picker crashes on some devices for unknown reasons.
             android:imeSubtypeMode="keyboard"
             android:subtypeId="0x7000000f"
             android:isAsciiCapable="true"
+            android:overridesImplicitlyEnabledSubtype="true"
+    />
+    <!-- WhisperBoard as the voice input of other keyboards (see whisper/VoiceShortcut.kt): this is
+         the file the system reads, so the auxiliary "voice" subtype must be declared here. Other
+         keyboards' mic keys switch to it, LatinIME dictates and returns to the previous keyboard.
+         Both subtypes override the implicit selection: without it Android filters implicitly
+         enabled subtypes by system language and drops this one (locale "zz"), so other keyboards
+         (which read getEnabledInputMethodSubtypeList) never see a voice subtype here. -->
+    <subtype android:icon="@drawable/ic_ime_switcher"
+            android:label="@string/voice_shortcut_subtype_label"
+            android:subtypeId="0x5768b0a1"
+            android:imeSubtypeLocale="zz"
+            android:languageTag="und"
+            android:imeSubtypeMode="voice"
+            android:imeSubtypeExtraValue="TrySuppressingImeSwitcher"
+            android:isAuxiliary="true"
+            android:overridesImplicitlyEnabledSubtype="true"
     />
 </input-method>

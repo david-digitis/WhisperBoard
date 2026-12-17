@@ -1122,10 +1122,12 @@ public class LatinIME extends InputMethodService implements
     }
 
     void onFinishInputViewInternal(final boolean finishingInput) {
-        super.onFinishInputView(finishingInput);
-        Log.i(TAG, "onFinishInputView");
+        // Before super: InputMethodService.onFinishInputView(false) calls finishComposingText(),
+        // which would turn the provisional dictation text into committed text.
         if (mWhisperManager != null) mWhisperManager.cancelRecording();
         endVoiceShortcut(false);
+        super.onFinishInputView(finishingInput);
+        Log.i(TAG, "onFinishInputView");
         cleanupInternalStateForFinishInput();
     }
 

@@ -60,6 +60,11 @@ mises à jour intégrées depuis les releases GitHub.
   Parade : `adb shell ime set helium314.keyboard/.latin.LatinIME` le temps du test.
 - Les écrans sécurité HyperOS ignorent `adb shell input tap` ; permission d'installation :
   `adb shell appops set helium314.keyboard REQUEST_INSTALL_PACKAGES allow`.
+- Dictée pour les autres claviers : le sous-type « voice » est dans `method_dummy.xml` (le seul
+  fichier lu par le système) avec `overridesImplicitlyEnabledSubtype="true"`, sinon Android le
+  filtre par langue et les autres claviers ne le voient pas. Testé le 2026-12-17 sur la tablette
+  Samsung (Android 16) avec Unexpected Keyboard : touche micro → choix « WhisperBoard dictation »
+  → dictée → retour automatique ; champ mot de passe → retour immédiat, sans boucle.
 
 ## Concurrents suivis (2026-12)
 
