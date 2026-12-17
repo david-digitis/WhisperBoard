@@ -41,6 +41,45 @@ object TranscriptPostProcessor {
     private val MISSING_SPACE_AFTER = Regex("""([,;!?])(?=\p{L})|(\.)(?=\p{Lu})""")
     private val FR_HIGH_PUNCT = Regex("""(?<=\p{L})([?!;])|(?<=\p{L})(:)(?=\s|$)""")
     private val SENTENCE_START = Regex("""(^|[.!?…]\s+|\n\s*)(\p{Ll})""")
+    private val SENTENCE_END = Regex("""[.!?…:\n]\s*$""")
+    private val TRAILING_WORD = Regex("""(?:^|\s)(\p{L}+)[\s.!?,;:…]*$""")
+
+    /** What a dictation becomes once typed: the text, and an order said as the last word, if any. */
+    data class Result(val text: String, val action: DictationAction?)
+
+    /** [process], then detaches a trailing "annule" / "envoie" when voice commands are on. */
+    fun processWithAction(raw: String, language: String, options: PostProcessOptions): Result {
+        val text = process(raw, language, options)
+        if (!options.voiceCommands) return Result(text, null)
+        val (stripped, action) = splitTrailingAction(text, language)
+        return Result(stripped, action)
+    }
+
+    /**
+     * Glues two decoded segments. The model capitalizes the first word of every segment, which is
+     * wrong when the previous segment stopped mid-sentence (a breath, a short pause). Names and
+     * acronyms spelled in capitals are left alone.
+     */
+    fun joinSegments(done: String, next: String): String {
+        if (done.isBlank()) return next
+        if (next.isEmpty()) return done
+        val glued = if (SENTENCE_END.containsMatchIn(done)) next else lowercaseFirstWord(next)
+        return if (done.endsWith('\n')) done + glued else "$done $glued"
+    }
+
+    private fun lowercaseFirstWord(text: String): String {
+        val first = text.first()
+        val second = text.getOrNull(1)
+        if (!first.isUpperCase() || second == null || !second.isLowerCase()) return text
+        return first.lowercaseChar() + text.substring(1)
+    }
+
+    internal fun splitTrailingAction(text: String, language: String): Pair<String, DictationAction?> {
+        val match = TRAILING_WORD.find(text) ?: return text to null
+        val action = VoiceCommands.actions(language)[match.groupValues[1].lowercase()] ?: return text to null
+        val rest = text.substring(0, match.range.first).trimEnd(' ', ',', ';', ':')
+        return rest to action
+    }
 
     fun process(raw: String, language: String, options: PostProcessOptions): String {
         var text = raw.replace(MULTI_SPACE, " ").trim()

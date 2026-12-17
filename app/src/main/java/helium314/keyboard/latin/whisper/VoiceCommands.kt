@@ -16,6 +16,9 @@ data class VoiceCommand(
     val notAfterDigit: Boolean = false,
 )
 
+/** A word said last that is an order, not text: "annule" / "envoie". */
+enum class DictationAction { CANCEL, SEND }
+
 object VoiceCommands {
 
     const val NEW_LINE = "\n"
@@ -93,6 +96,30 @@ object VoiceCommands {
         "nl" to listOf("eh", "ehm", "uhm", "hmm"),
         "de" to listOf("äh", "ähm", "hm", "hmm", "mh"),
     )
+
+    private val ACTIONS = mapOf(
+        "fr" to mapOf(
+            "annule" to DictationAction.CANCEL, "annuler" to DictationAction.CANCEL, "annulé" to DictationAction.CANCEL,
+            "envoie" to DictationAction.SEND, "envoyer" to DictationAction.SEND, "envoyé" to DictationAction.SEND,
+        ),
+        "en" to mapOf(
+            "cancel" to DictationAction.CANCEL, "undo" to DictationAction.CANCEL,
+            "send" to DictationAction.SEND,
+        ),
+        "nl" to mapOf(
+            "annuleer" to DictationAction.CANCEL, "annuleren" to DictationAction.CANCEL,
+            "verstuur" to DictationAction.SEND, "versturen" to DictationAction.SEND,
+            "verzend" to DictationAction.SEND, "verzenden" to DictationAction.SEND,
+        ),
+        "de" to mapOf(
+            "abbrechen" to DictationAction.CANCEL, "rückgängig" to DictationAction.CANCEL,
+            "senden" to DictationAction.SEND, "abschicken" to DictationAction.SEND,
+        ),
+    )
+
+    /** Lower-case last words that trigger an action, for one language or all of them. */
+    fun actions(language: String): Map<String, DictationAction> =
+        ACTIONS[language.lowercase()] ?: ACTIONS.values.fold(emptyMap()) { acc, m -> acc + m }
 
     /** Longest phrases first, so "point virgule" wins over "point". */
     fun forLanguage(language: String): List<VoiceCommand> = when (language.lowercase()) {

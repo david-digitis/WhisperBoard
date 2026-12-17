@@ -93,8 +93,9 @@ class StreamingTranscriber(
         }
         if (text.isBlank()) return
         synchronized(committed) {
-            if (committed.isNotEmpty()) committed.append(' ')
-            committed.append(text)
+            val joined = TranscriptPostProcessor.joinSegments(committed.toString(), text)
+            committed.setLength(0)
+            committed.append(joined)
         }
         if (livePartials && !finished) onPartial(committedText())
     }
@@ -142,6 +143,5 @@ class StreamingTranscriber(
         pendingCount += samples.size
     }
 
-    private fun join(done: String, live: String): String =
-        if (done.isEmpty()) live else "$done $live"
+    private fun join(done: String, live: String): String = TranscriptPostProcessor.joinSegments(done, live)
 }

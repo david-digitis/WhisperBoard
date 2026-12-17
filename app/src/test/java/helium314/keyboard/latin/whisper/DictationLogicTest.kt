@@ -96,3 +96,45 @@ class TranscriptPostProcessorTest {
         assertEquals(listOf("a" to "b", "c" to "d"), rules)
     }
 }
+
+class SegmentJoinAndActionTest {
+    private val fr = PostProcessOptions()
+
+    @Test fun midSentenceSegmentLosesItsCapital() {
+        assertEquals("le nouveau modèle avec", TranscriptPostProcessor.joinSegments("le nouveau modèle", "Avec"))
+        assertEquals("C'est fini. Avec", TranscriptPostProcessor.joinSegments("C'est fini.", "Avec"))
+        assertEquals("ligne\nAvec", TranscriptPostProcessor.joinSegments("ligne\n", "Avec"))
+        assertEquals("Avec", TranscriptPostProcessor.joinSegments("", "Avec"))
+    }
+
+    @Test fun capitalizedNamesAndAcronymsAreKept() {
+        assertEquals("chez NVIDIA", TranscriptPostProcessor.joinSegments("chez", "NVIDIA"))
+        assertEquals("déjà 3 fois", TranscriptPostProcessor.joinSegments("déjà", "3 fois"))
+    }
+
+    @Test fun trailingSendIsDetached() {
+        val r = TranscriptPostProcessor.processWithAction("bonjour à tous, envoie.", "fr", fr)
+        assertEquals("Bonjour à tous", r.text)
+        assertEquals(DictationAction.SEND, r.action)
+        val en = TranscriptPostProcessor.processWithAction("see you tomorrow send", "en", fr)
+        assertEquals("See you tomorrow", en.text)
+        assertEquals(DictationAction.SEND, en.action)
+    }
+
+    @Test fun cancelAloneOrAtTheEnd() {
+        val alone = TranscriptPostProcessor.processWithAction("Annule.", "fr", fr)
+        assertEquals("", alone.text)
+        assertEquals(DictationAction.CANCEL, alone.action)
+        val atEnd = TranscriptPostProcessor.processWithAction("je voulais dire autre chose annule", "fr", fr)
+        assertEquals("Je voulais dire autre chose", atEnd.text)
+        assertEquals(DictationAction.CANCEL, atEnd.action)
+    }
+
+    @Test fun actionWordsInsideTheTextAreLeftAlone() {
+        val r = TranscriptPostProcessor.processWithAction("je t'envoie le fichier demain", "fr", fr)
+        assertEquals("Je t'envoie le fichier demain", r.text)
+        assertEquals(null, r.action)
+        val off = TranscriptPostProcessor.processWithAction("bonjour envoie", "fr", PostProcessOptions(voiceCommands = false))
+        assertEquals(null, off.action)
+    }
+}
