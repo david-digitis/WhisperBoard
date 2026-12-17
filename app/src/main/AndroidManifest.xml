@@ -9,6 +9,8 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- in-app updater: hands a verified release APK to the Android package installer -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.READ_USER_DICTIONARY" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -117,6 +119,16 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/gesture_data_path"/>
+        </provider>
+
+        <!-- in-app updater: exposes the verified APK in cache/updates/ to the package installer -->
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updateprovider"
+            android:grantUriPermissions="true"
+            android:exported="false">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths"/>
         </provider>
     </application>
 

@@ -61,6 +61,16 @@ Your API key is stored locally on your device. Audio is streamed to Deepgram's s
 4. Switch to WhisperBoard in any text field
 5. Open WhisperBoard settings > **Whisper Voice Input** > download a model (for local mode) or enter your Deepgram API key (for cloud mode)
 
+### Updates
+
+WhisperBoard checks GitHub once a day (when you open its settings) and offers new releases
+under **Settings > About > Check for updates**. The APK is downloaded from this repository only,
+verified against the published SHA-256 checksum, then handed to the Android installer, which
+also requires it to be signed with the same key. Nothing is downloaded or installed without
+your tap. The check can be disabled in About.
+
+[Obtainium](https://github.com/ImranR98/Obtainium) users can track this repository too.
+
 ### Build from source
 
 Requirements: Android Studio, NDK 28+, CMake 3.22+

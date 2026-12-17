@@ -1110,5 +1110,23 @@ New dictionary:
     <string name="gemini_api_key_hint">Get your key at aistudio.google.com</string>
     <string name="gemini_settings_title">AI Actions</string>
 
+    <!-- In-app updates (GitHub releases) -->
+    <string name="update_check_title">Check for updates</string>
+    <string name="update_check_auto_title">Check for updates automatically</string>
+    <string name="update_check_auto_summary">Once a day when you open the settings. Only asks GitHub for the latest version number, nothing is sent.</string>
+    <string name="update_state_idle">Tap to check now</string>
+    <string name="update_state_checking">Checking…</string>
+    <string name="update_state_up_to_date">WhisperBoard %s is up to date</string>
+    <string name="update_state_failed">Check failed: %s</string>
+    <string name="update_available_title">WhisperBoard %s is available</string>
+    <string name="update_available_size">%d MB download, verified, then installed by Android</string>
+    <string name="update_download">Download</string>
+    <string name="update_install">Install</string>
+    <string name="update_release_notes">Release notes</string>
+    <string name="update_verifying">Verifying…</string>
+    <string name="update_error_checksum">The downloaded file did not match the published checksum and was deleted</string>
+    <string name="update_error_no_checksum">This release has no checksum file, refusing to install it</string>
+    <string name="update_permission_hint">Android needs your permission for WhisperBoard to install updates. Allow it, then tap Install again.</string>
+
     <!-- new strings should go above the section for gesture data gathering -->
 </resources>
