@@ -233,9 +233,11 @@ public final class WordComposer {
      */
     public boolean moveCursorByAndReturnIfInsideComposingWord(final int expectedMoveAmount) {
         int actualMoveAmount = 0;
-        int cursorPos = mCursorPositionWithinWord;
         // TODO: Don't make that copy. We can do this directly from mTypedWordCache.
         final int[] codePoints = StringUtils.toCodePointArray(mTypedWordCache);
+        // WhisperBoard: the cursor position can be stale after text committed by something else
+        // (dictation, another app); crash reports showed index=-14 on an empty word. Clamp it.
+        int cursorPos = Math.max(0, Math.min(mCursorPositionWithinWord, codePoints.length));
         if (expectedMoveAmount >= 0) {
             // Moving the cursor forward for the expected amount or until the end of the word has
             // been reached, whichever comes first.
