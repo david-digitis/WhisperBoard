@@ -14,7 +14,8 @@ class AudioRecorder {
     private var recordingThread: Thread? = null
     @Volatile
     private var isRecording = false
-    private val allSamples = mutableListOf<Short>()
+    private var samples = ShortArray(SAMPLE_RATE * 30)
+    private var sampleCount = 0
 
     /** Optional callback for streaming mode — receives raw PCM 16-bit chunks as ByteArray */
     var onAudioChunk: ((ByteArray) -> Unit)? = null
@@ -28,7 +29,7 @@ class AudioRecorder {
         // Force cleanup of any leftover recording resources
         forceCleanup()
 
-        allSamples.clear()
+        synchronized(this) { sampleCount = 0 }
 
         val bufferSize = AudioRecord.getMinBufferSize(
             SAMPLE_RATE,
@@ -71,12 +72,7 @@ class AudioRecorder {
                         }
                         chunkCallback(byteBuffer.array())
                     } else {
-                        // Local mode: accumulate samples
-                        synchronized(allSamples) {
-                            for (i in 0 until read) {
-                                allSamples.add(buffer[i])
-                            }
-                        }
+                        appendSamples(buffer, read) // local mode: accumulate
                     }
                 }
             }
@@ -91,7 +87,7 @@ class AudioRecorder {
             } catch (e: Exception) {
                 Log.w(TAG, "Error releasing AudioRecord", e)
             }
-            Log.d(TAG, "Recording stopped, ${allSamples.size} samples collected")
+            Log.d(TAG, "Recording stopped, $sampleCount samples collected")
         }, "WhisperAudioRecorder")
 
         recordingThread?.start()
@@ -108,13 +104,16 @@ class AudioRecorder {
         recordingThread = null
         audioRecord = null
 
-        val samples: ShortArray
-        synchronized(allSamples) {
-            samples = allSamples.toShortArray()
-            allSamples.clear()
-        }
+        val data = synchronized(this) { samples.copyOf(sampleCount).also { sampleCount = 0 } }
+        return shortToFloat(data)
+    }
 
-        return shortToFloat(samples)
+    private fun appendSamples(buffer: ShortArray, count: Int) = synchronized(this) {
+        if (sampleCount + count > samples.size) {
+            samples = samples.copyOf(maxOf(samples.size * 2, sampleCount + count))
+        }
+        System.arraycopy(buffer, 0, samples, sampleCount, count)
+        sampleCount += count
     }
 
     private fun forceCleanup() {

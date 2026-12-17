@@ -1110,6 +1110,21 @@ New dictionary:
     <string name="gemini_api_key_hint">Get your key at aistudio.google.com</string>
     <string name="gemini_settings_title">AI Actions</string>
 
+    <!-- Dictation behaviour -->
+    <string name="dictation_mic_mode_title">Mic button</string>
+    <string name="dictation_mic_mode_description">Tap or hold: a quick tap starts and the next tap stops; keep the button pressed to talk and release to stop.</string>
+    <string name="dictation_mic_mode_auto">Tap or hold</string>
+    <string name="dictation_mic_mode_hold">Hold</string>
+    <string name="dictation_mic_mode_toggle">Tap</string>
+    <string name="dictation_max_duration_reached">Recording stopped after 3 minutes</string>
+    <string name="dictation_cleanup_title">Text cleanup</string>
+    <string name="dictation_voice_commands_title">Spoken punctuation</string>
+    <string name="dictation_voice_commands_summary">“point d\'interrogation”, “new line”, “Fragezeichen”… become the symbol</string>
+    <string name="dictation_fillers_title">Remove hesitations</string>
+    <string name="dictation_fillers_summary">euh, um, ähm… are dropped</string>
+    <string name="dictation_replacements_label">Word replacements</string>
+    <string name="dictation_replacements_hint">One per line: heard => wanted (e.g. digitisse => Digitis)</string>
+
     <!-- In-app updates (GitHub releases) -->
     <string name="update_check_title">Check for updates</string>
     <string name="update_check_auto_title">Check for updates automatically</string>

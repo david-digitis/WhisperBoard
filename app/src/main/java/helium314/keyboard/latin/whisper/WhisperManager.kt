@@ -12,12 +12,15 @@ import android.os.VibratorManager
 import android.util.Log
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.*
 
 private const val TAG = "WhisperManager"
+/** A forgotten toggle recording stops by itself and gets transcribed. */
+private const val MAX_RECORDING_MS = 3 * 60 * 1000L
 
 enum class TranscriptionMode {
     LOCAL,  // Parakeet on-device via sherpa-onnx (private, no internet)
@@ -41,6 +44,8 @@ class WhisperManager(private val context: Context) {
     private var isTranscribing = false
     private var deepgramClient: DeepgramClient? = null
     private var cloudTimeoutJob: Job? = null
+    private val micPress = MicPressTracker()
+    private var maxDurationJob: Job? = null
     private val finalSegments = mutableListOf<String>()
     private val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
@@ -70,15 +75,39 @@ class WhisperManager(private val context: Context) {
     private val deepgramApiKey: String
         get() = prefs.getString(Settings.PREF_DEEPGRAM_API_KEY, "")!!
 
+    private val micButtonMode: MicButtonMode
+        get() = MicButtonMode.fromPref(prefs.getString(Settings.PREF_MIC_BUTTON_MODE, Defaults.PREF_MIC_BUTTON_MODE))
+
+    private val postProcessOptions: PostProcessOptions
+        get() = PostProcessOptions(
+            voiceCommands = prefs.getBoolean(Settings.PREF_DICTATION_VOICE_COMMANDS, Defaults.PREF_DICTATION_VOICE_COMMANDS),
+            removeFillers = prefs.getBoolean(Settings.PREF_DICTATION_REMOVE_FILLERS, Defaults.PREF_DICTATION_REMOVE_FILLERS),
+            replacements = PostProcessOptions.parseReplacements(
+                prefs.getString(Settings.PREF_DICTATION_REPLACEMENTS, "") ?: ""
+            ),
+        )
+
     fun toggleRecording() {
         if (recorder.isActive) releaseRecord() else pressRecord()
     }
 
-    /** Push-to-talk : appele sur ACTION_DOWN du bouton mic. Idempotent. */
+    /** Mic button ACTION_DOWN. Tap, hold or toggle semantics come from [MicPressTracker]. */
     fun pressRecord() {
+        when (micPress.onPress(recorder.isActive)) {
+            MicPressTracker.Action.START -> startSession()
+            MicPressTracker.Action.STOP -> stopRecording()
+            MicPressTracker.Action.NONE -> Unit
+        }
+    }
+
+    /** Mic button ACTION_UP/CANCEL. */
+    fun releaseRecord() {
+        if (micPress.onRelease(micButtonMode, recorder.isActive) == MicPressTracker.Action.STOP) stopRecording()
+    }
+
+    private fun startSession() {
         sessionCount++
-        FileLogger.log(TAG, "--- pressRecord #$sessionCount (isActive=${recorder.isActive}, isTranscribing=$isTranscribing, deepgramClient=${deepgramClient != null})")
-        if (recorder.isActive) return
+        FileLogger.log(TAG, "--- startSession #$sessionCount (isTranscribing=$isTranscribing, deepgramClient=${deepgramClient != null})")
         if (isTranscribing) {
             FileLogger.log(TAG, "BLOCKED: previous transcription still running")
             Toast.makeText(context, "Transcription in progress...", Toast.LENGTH_SHORT).show()
@@ -94,12 +123,6 @@ class WhisperManager(private val context: Context) {
             deepgramClient = null
         }
         startRecording()
-    }
-
-    /** Push-to-talk : appele sur ACTION_UP/CANCEL du bouton mic. Idempotent. */
-    fun releaseRecord() {
-        if (!recorder.isActive) return
-        stopRecording()
     }
 
     private fun shouldUseCloud(): Boolean {
@@ -191,6 +214,7 @@ class WhisperManager(private val context: Context) {
         }
         vibrate(50)
         onStateChanged?.invoke(RecordingState.RECORDING)
+        armMaxDuration()
     }
 
     private fun startLocalRecording() {
@@ -218,9 +242,30 @@ class WhisperManager(private val context: Context) {
         }
         vibrate(50)
         onStateChanged?.invoke(RecordingState.RECORDING)
+        armMaxDuration()
+    }
+
+    private fun armMaxDuration() {
+        maxDurationJob?.cancel()
+        maxDurationJob = scope.launch {
+            delay(MAX_RECORDING_MS)
+            if (recorder.isActive) {
+                Toast.makeText(context, R.string.dictation_max_duration_reached, Toast.LENGTH_SHORT).show()
+                stopRecording()
+            }
+        }
+    }
+
+    /** Every engine result goes through the post-processor before being typed. */
+    private fun emitResult(rawText: String) {
+        val text = TranscriptPostProcessor.process(rawText, language, postProcessOptions)
+        FileLogger.log(TAG, "emitResult: \"${rawText.take(60)}\" -> \"${text.take(60)}\"")
+        if (text.isNotBlank()) onTranscriptionResult?.invoke(text)
     }
 
     private fun stopRecording() {
+        maxDurationJob?.cancel()
+        maxDurationJob = null
         vibrate(100)
         if (deepgramClient != null) {
             stopCloudRecording()
@@ -261,9 +306,7 @@ class WhisperManager(private val context: Context) {
         cloudTimeoutJob = null
         val fullText = finalSegments.joinToString(" ").trim()
         FileLogger.log(TAG, "commitCloudResults: \"${fullText.take(80)}\" (${finalSegments.size} segments)")
-        if (fullText.isNotBlank()) {
-            onTranscriptionResult?.invoke(fullText)
-        }
+        if (fullText.isNotBlank()) emitResult(fullText)
         client.forceClose()
         deepgramClient = null
         onStateChanged?.invoke(RecordingState.IDLE)
@@ -289,9 +332,7 @@ class WhisperManager(private val context: Context) {
                     client.transcribe(audioData)
                 }
                 Log.d(TAG, "Transcription: $text")
-                if (text.isNotBlank()) {
-                    onTranscriptionResult?.invoke(text)
-                }
+                if (text.isNotBlank()) emitResult(text)
             } catch (e: CancellationException) {
                 Log.d(TAG, "Transcription cancelled")
             } catch (e: Exception) {

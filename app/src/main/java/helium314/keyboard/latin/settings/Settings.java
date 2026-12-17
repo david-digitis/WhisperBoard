@@ -185,6 +185,10 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_DEEPGRAM_API_KEY = "deepgram_api_key";
     public static final String PREF_GEMINI_API_KEY = "gemini_api_key";
     public static final String PREF_UPDATE_CHECK_AUTO = "update_check_auto";
+    public static final String PREF_MIC_BUTTON_MODE = "mic_button_mode";
+    public static final String PREF_DICTATION_VOICE_COMMANDS = "dictation_voice_commands";
+    public static final String PREF_DICTATION_REMOVE_FILLERS = "dictation_remove_fillers";
+    public static final String PREF_DICTATION_REPLACEMENTS = "dictation_replacements";
 
     // Emoji
     public static final String PREF_EMOJI_MAX_SDK = "emoji_max_sdk";

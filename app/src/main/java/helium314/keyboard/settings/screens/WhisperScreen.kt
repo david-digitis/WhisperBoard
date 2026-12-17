@@ -54,6 +54,12 @@ fun WhisperSettingsScreen(onClickBack: () -> Unit) {
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             LanguageSelector()
 
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            MicButtonModeSelector()
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            TextCleanupSection()
+
             Spacer(Modifier.height(16.dp))
             Text(
                 text = "Local model",
