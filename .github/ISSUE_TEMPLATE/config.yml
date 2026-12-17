@@ -1,11 +1,8 @@
-blank_issues_enabled: false
+blank_issues_enabled: true
 contact_links:
+  - name: Keyboard bug (layouts, suggestions, themes, gestures)
+    url: https://github.com/Helium314/HeliBoard/issues
+    about: The keyboard itself is HeliBoard. If the problem also happens in HeliBoard, report it there so everyone gets the fix.
   - name: Dictionary request
     url: https://codeberg.org/Helium314/aosp-dictionaries
-    about: Requests for dictionaries (used for suggestions / autocompletion) will be handled in the linked dictionary repository. You can check whether a dictionary for the language you want already exists there.
-  - name: Discussion
-    url: https://github.com/Helium314/HeliBoard/discussions
-    about: For discussions and feedback about this app, asking questions or talking about ideas which are not yet actionable (i.e. not suitable for an issue).
-  - name: Question
-    url: https://github.com/Helium314/HeliBoard/discussions/new?category=q-a
-    about: For questions please use the discussions section. You may also want to search your question in the FAQ (see readme).
+    about: Dictionaries for suggestions and spell check are maintained in HeliBoard's dictionary repository.

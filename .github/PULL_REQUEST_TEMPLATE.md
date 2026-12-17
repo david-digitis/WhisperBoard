@@ -1,3 +1,10 @@
-Please make sure you are at least reasonably close to the contribution guidelines: https://github.com/Helium314/HeliBoard/blob/main/CONTRIBUTING.md#guidelines
-Due to maintainer availability, your PR may take quite some time to be addressed
-<!-- (please remove the text above before submitting the PR) -->
+**What changes for the user**
+
+**How you tested it** (phone, Android version, engine)
+
+- [ ] One topic in this PR
+- [ ] No dictated text in logs, toasts or crash reports
+- [ ] No secret or API key in the diff
+- [ ] Unit tests pass (`./gradlew :app:testDebugUnitTest --tests "helium314.keyboard.latin.whisper.*"`)
+
+See [CONTRIBUTING.md](../blob/main/CONTRIBUTING.md).

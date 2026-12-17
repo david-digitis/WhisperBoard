@@ -1,1 +1,1 @@
-Customizable open-source keyboard
+Keyboard with private, on-device voice dictation

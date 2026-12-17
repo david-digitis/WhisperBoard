@@ -1,78 +1,70 @@
-# Getting Started
+# Contributing to WhisperBoard
 
-HeliBoard project is based on Gradle and Android Gradle Plugin. To get started, you can install [Android Studio](https://developer.android.com/studio), and import project 'from Version Control / Git / Github' by providing this git repository [URL](https://github.com/Helium314/HeliBoard) (or git SSH [URL](git@github.com:Helium314/heliboard.git)).
-Of course you can also use any other compatible IDE, or work with text editor and command line.
-Once everything is up correctly, you're ready to go!
+WhisperBoard is [HeliBoard](https://github.com/Helium314/HeliBoard) plus voice dictation. Everything
+about the keyboard itself (layouts, suggestions, themes) is HeliBoard code: for those parts, HeliBoard's
+[contributing guide](https://github.com/Helium314/HeliBoard/blob/main/CONTRIBUTING.md) applies, and a
+fix that is not dictation-specific is best sent upstream first.
 
-If you have difficulties implementing some functionality, you're welcome to ask for help. No one will write the code for you, but often other contributors can give you very useful hints.
+## Build and test
 
-# About the Code
+Android Studio, or JDK 21 with the Android SDK (API 35):
 
-HeliBoard is based on AOSP keyboard, and in many places still contains mostly the original code. There are some extensions, and some parts have been replaced completely.
-When working on this app, you will likely notice its rather large size, and quite different code styles and often ancient comments and _TODO_s, where the latter are typically untouched since AOSP times.
-Unfortunately a lot of the old code is hard to read or to fully understand with all of its intended (and unintended) consequences.
+```bash
+./gradlew assembleDebug                                                   # app/build/outputs/apk/debug/
+./gradlew :app:testDebugUnitTest --tests "helium314.keyboard.latin.whisper.*"   # dictation logic
+```
 
-Some hints for finding what you're looking for:
-* Layouts: stored in `layouts` folder in assets, interpreted by `KeyboardParser` and `TextKeyData`
-  * Popups: either on layouts, or in `locale_key_texts` (mostly letter variations for specific languages that are not dependent on layout)
-* Touch and swipe input handling: `PointerTracker`
-* Handling of key inputs: `InputLogic`
-* Suggestions: `DictionaryFacilitatorImpl`, `Suggest`, `InputLogic`, and `SuggestionStripView` (in order from creation to display)
-* Forwarding entered text / keys to the app / text field: `RichInputConnection`
-* Receiving events and information from the app / text field: `LatinIME`
-* Settings are in `SettingsValues`, with some functionality in `Settings` and the default values in `Default`
+Release builds need a `keystore.properties` file at the repository root (gitignored). Without it the
+release APK is unsigned, which is fine for testing.
 
-# Guidelines
+## Where the voice code is
 
-## Recommended
+```
+app/src/main/java/helium314/keyboard/
+├── latin/whisper/
+│   ├── WhisperManager.kt          # recording, engine choice, results, voice orders
+│   ├── DictationPrefs.kt          # the dictation settings, read in one place
+│   ├── MicPressTracker.kt         # tap / hold / toggle semantics of the mic button
+│   ├── AudioRecorder.kt           # 16 kHz mono PCM capture
+│   ├── SherpaClient.kt            # Parakeet Ultra via sherpa-onnx
+│   ├── ParakeetHolder.kt          # process-wide model instance
+│   ├── ModelKeepAliveService.kt   # optional foreground service keeping the model loaded
+│   ├── StreamingTranscriber.kt    # Silero VAD segmentation + live partial results
+│   ├── SherpaModelManager.kt      # model download from Hugging Face
+│   ├── ModelDownloadManager.kt    # download state shared by the settings screens
+│   ├── DeepgramClient.kt          # Deepgram Nova-3 WebSocket client
+│   ├── TranscriptPostProcessor.kt # replacements, fillers, spoken punctuation, spacing, joins
+│   ├── VoiceCommands.kt           # per-language punctuation, filler and order tables
+│   ├── GeminiClient.kt            # AI actions
+│   └── ActionBarController.kt     # mic + AI action buttons above the keyboard
+├── latin/update/                  # in-app updater: check, download, verify, install
+├── latin/LatinIME.java            # where dictation results are committed to the text field
+└── settings/screens/              # WhisperScreen, DictationBehaviorSettings, ModelCard, UpdateCard
+app/libs/sherpa-onnx-2.0.4.aar     # prebuilt sherpa-onnx (k2-fsa)
+app/src/main/assets/silero_vad.onnx
+app/src/main/res/xml/method_dummy.xml   # the voice input subtype other keyboards see
+```
 
-If you want to contribute, it's a good idea to make sure your idea is actually wanted in HeliBoard.
-Best check related issues before you start working on a PR. If the issue has the [labels](https://github.com/Helium314/HeliBoard/labels) [_PR_](https://github.com/Helium314/HeliBoard/labels/PR) or [_contributor needed_](https://github.com/Helium314/HeliBoard/issues?q=label%3A%22contributor%20needed%22) (even closed ones), contributions are wanted. If you don't find a related issue, it's recommended to open one, but ultimately it's your choice.
-Asking before starting a PR may help you for getting pointers to potentially relevant code, and deciding how to implement your desired changes.
+Pure logic (`MicPressTracker`, `TranscriptPostProcessor`, `VoiceCommands`, `ReleaseVersion`,
+`UpdateChecker.parse`) has unit tests in `app/src/test/.../whisper/`. A change there comes with a test.
 
-HeliBoard is a complex application and used by users with a large variety of opinions on how things should be.
-When contributing to the app, please:
-* Be careful when modifying core components, as it's easy to trigger unintended consequences
-* When introducing a feature or change that might not be wanted by everyone, make it optional
-* Keep code simple where possible. Complex code is harder to review and to maintain, so the complexity should also add a clear benefit
-* Avoid noticeable performance impact. Some parts of the code are executed very frequently, and the keyboard should stay responsive even on older devices.
-* Try making use of in-place mechanisms instead of re-inventing the wheel. Your contribution should only add as much complexity as necessary, the code is overly complicated already 😶.
-* Keep your changes to few places, as opposed to sprinkling them over many parts of the code. This helps with keeping down complexity during review, and with maintainability of the app.
-* Make a draft PR when you intend to still work on it. Submitting an unfinished PR can be a good idea when you're not sure how to best continue and would like some comments.
+## Rules
 
-Further things to consider (though irrelevant for most PRs):
-* APK size:
-  * Large increases should be discussed first, and will only be added when it's considered worth the increase for a majority of users. It might be possible to avoid size increase by importing optional parts, like it's done for dictionaries.
-  * Small increases like when adding code or layouts are never an issue
-* Do not add proprietary code or binary blobs. If it turns out to be necessary for a feature you want to add, it might be acceptable when the user opts in and imports those parts, like it's done for glide typing.
-* Privacy: Only relevant when adding some form of communication with other apps. Internet permission will not be added.
-* If your contribution contains code that is not your own, provide a link to the source
-  * This is especially relevant to be sure the code's license is compatible to HeliBoard's GPL3
+- **One topic per pull request**, with a description of what changes for the user.
+- **Never log dictated text.** `FileLogger` records durations and sizes only. Toasts and logcat lines
+  must not contain what the user said either.
+- **No secrets** in the code or the repository: API keys are typed by the user and stay in the app's
+  private preferences.
+- **Nothing on the network without a reason the user can see.** The app talks to Hugging Face (model),
+  GitHub (updates), and the cloud services the user opted into. Adding another endpoint is a discussion
+  first.
+- **Keep functions and files short** (about 80 lines per function, 400 per file): split rather than
+  grow.
+- **Release notes and strings in English**; translations go through HeliBoard's Weblate for the
+  keyboard strings, and in `res/values-*/strings.xml` for the dictation strings.
 
-## Necessary
+## Reporting a bug
 
-Some parts of the guidelines are necessary to fulfill for facilitating code review. It doesn't need to be perfect from the start, but consider it for your future PRs when you're reminded of these guidelines. Note that the larger / more complex your PR is, the more relevant these guidelines are.
-Your PR should:
-- **Be only about a single thing**. Mixing unrelated or semi-related contributions into a single PR is hard to review and can get messy. As a general rule: if one part doesn't need the other one(s), it should be separate PRs. If one feature builds on top of another one, but the base is usable on its own, do a PR for the base and then a follow-up once it's merged.
-- **Have a proper description**. A good description helps _a lot_ for understanding what you intend to achieve with the changes, and for understanding the code. This is relevant for separating wanted from unintended changes in behavior during review.
-- **No translations**. Translations should be done using [Weblate](https://translate.codeberg.org/projects/heliboard/). Exception is when you add new resource strings, those can be added right away.
-
-Please leave dependency upgrades to the maintainers, unless you state a good reason why they should be done now.
-
-# Adding / Adjusting Layouts
-
-See [layouts.md](layouts.md#adding-new-layouts--languages) for how to add new layouts to the app. Please stay in line with other layouts regarding the popup keys.
-
-When editing existing layouts, please consider that people should should still get what they're used to. In case of doubt it might be better to add a new layout instead of overhauling existing layouts.
-`locale_key_texts` files should only contain letters that are actually part of the language, with exception of the optional `more_popups_<...>.txt` files.
-
-# Update Emojis
-
-See make-emoji-keys tool [README](tools/make-emoji-keys/README.md).
-
-# Translations
-Translations can be added using [Weblate](https://translate.codeberg.org/projects/heliboard/). You will need an account to update translations and add languages. Add the language you want to translate to in Languages -> Manage translated languages in the top menu bar.
-Updating translations in a PR will not be accepted, as it may cause conflicts with Weblate translations.
-
-# Dictionaries
-No new dictionaries will be added to this app. Please submit dictionaries and the wordlist to the [dictionaries repository](https://codeberg.org/Helium314/aosp-dictionaries)
+Open an [issue](https://github.com/david-digitis/WhisperBoard/issues/new/choose) with the app version
+(Settings > About), the phone model and Android version, the engine (local, cloud, auto), and the steps
+to reproduce. For crashes, the keyboard offers to share a crash report at the next start: attach it.
