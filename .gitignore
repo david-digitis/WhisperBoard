@@ -5,6 +5,7 @@
 .gradle
 .kotlin
 local.properties
+keystore.properties
 .DS_Store
 Gemfile
 build

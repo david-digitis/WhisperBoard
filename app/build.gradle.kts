@@ -1,4 +1,12 @@
 import com.android.build.api.variant.ApplicationVariant
+import java.util.Properties
+
+// Release signing: secrets live in keystore.properties at the repo root (gitignored), never here.
+// storeFile=whisperboard-release.jks  storePassword=...  keyAlias=whisperboard  keyPassword=...
+val keystoreProperties = Properties().also { props ->
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { props.load(it) }
+}
 
 plugins {
     id("com.android.application")
@@ -24,11 +32,13 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            storeFile = file("../whisperboard-release.jks")
-            storePassword = "digitis2026"
-            keyAlias = "whisperboard"
-            keyPassword = "digitis2026"
+        if (keystoreProperties.isNotEmpty()) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
         }
     }
 
@@ -38,7 +48,8 @@ android {
             isShrinkResources = false
             isDebuggable = false
             isJniDebuggable = false
-            signingConfig = signingConfigs.getByName("release")
+            // null (unsigned APK) when keystore.properties is absent, e.g. on CI
+            signingConfig = signingConfigs.findByName("release")
         }
         create("nouserlib") { // same as release, but does not allow the user to provide a library
             isMinifyEnabled = true
