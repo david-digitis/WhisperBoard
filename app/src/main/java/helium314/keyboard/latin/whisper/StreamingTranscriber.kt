@@ -75,7 +75,7 @@ class StreamingTranscriber(
             try {
                 if (finished) return@execute
                 val live = sherpa.transcribe(audio)
-                if (live.isNotBlank()) onPartial(join(committedText(), live))
+                if (live.isNotBlank() && !finished) onPartial(join(committedText(), live))
             } catch (e: Exception) {
                 Log.w(TAG, "Partial decode failed", e)
             } finally {

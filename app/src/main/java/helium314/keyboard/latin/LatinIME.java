@@ -1072,6 +1072,11 @@ public class LatinIME extends InputMethodService implements
     /** Dictation requested by another keyboard's mic key. If it cannot start, hand the field back at once. */
     private void startVoiceShortcutDictation() {
         if (mWhisperManager == null) return;
+        if (!mSettings.getCurrent().mShowsVoiceInputKey) {
+            // password or no-microphone field: never dictate here, give the field back
+            endVoiceShortcut(true);
+            return;
+        }
         if (!mWhisperManager.isRecording()) mWhisperManager.toggleRecording();
         if (!mWhisperManager.isRecording()) endVoiceShortcut(true); // no permission, no model, busy...
     }

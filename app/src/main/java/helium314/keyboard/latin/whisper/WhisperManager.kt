@@ -252,8 +252,10 @@ class WhisperManager(private val context: Context) {
         }
 
         val client = sherpaClient ?: return
-        val transcriber = StreamingTranscriber(client, vad, liveText) { text ->
-            scope.launch { if (recorder.isActive || isTranscribing) onPartialResult?.invoke(postProcess(text)) }
+        lateinit var transcriber: StreamingTranscriber
+        transcriber = StreamingTranscriber(client, vad, liveText) { text ->
+            // bound to its own session: a late partial must never land in a later dictation
+            scope.launch { if (streaming === transcriber) onPartialResult?.invoke(postProcess(text)) }
         }
         streaming = transcriber
         recorder.onAudioChunk = null
